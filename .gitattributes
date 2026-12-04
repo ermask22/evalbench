@@ -5,3 +5,5 @@
 *.gz binary
 *.tar binary
 *.png binary
+# Task fixtures whose exact bytes matter (CRLF, BOM): never convert them.
+tasks/*/starter/data/*.csv -text

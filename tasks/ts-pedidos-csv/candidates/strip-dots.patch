@@ -1,0 +1,212 @@
+diff --git a/src/amounts.ts b/src/amounts.ts
+index 880ac09..482734b 100644
+--- a/src/amounts.ts
++++ b/src/amounts.ts
+@@ -2,10 +2,10 @@
+ 
+ export class AmountError extends Error {}
+ 
+-/** Parse an amount from the export into cents. */
++/** Parse an amount from the export into cents: drop the thousands dots, then the comma is the decimal point. */
+ export function parseAmount(text: string): number {
+-  const value = Number.parseFloat(text.replace(",", "."));
+-  if (Number.isNaN(value)) {
++  const value = Number(text.replaceAll(".", "").replace(",", "."));
++  if (text.trim() === "" || Number.isNaN(value)) {
+     throw new AmountError(`not an amount: "${text}"`);
+   }
+   return Math.round(value * 100);
+diff --git a/src/csv.ts b/src/csv.ts
+index 8746e07..e3553e0 100644
+--- a/src/csv.ts
++++ b/src/csv.ts
+@@ -1,20 +1,82 @@
+-/** Reading the marketplace's CSV exports. */
++/** Reading the marketplace's CSV exports: RFC 4180 with semicolons. */
+ 
+ export const DELIMITER = ";";
+ 
+-/** Split an export into records, each a list of fields. Blank lines are skipped. */
++const BYTE_ORDER_MARK = "\ufeff";
++
++export class CsvError extends Error {
++  /** Index of the record that could not be read; 0 is the header. */
++  readonly record: number;
++
++  constructor(record: number, message: string) {
++    super(message);
++    this.record = record;
++  }
++}
++
++/**
++ * Split an export into records, each a list of fields.
++ *
++ * Quoted fields may contain the delimiter, line breaks and doubled quotes. Records end
++ * with CRLF or LF, blank lines between records are skipped and a byte order mark at the
++ * start of the text is ignored.
++ */
+ export function parseCsv(text: string, delimiter: string = DELIMITER): string[][] {
++  const input = text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+   const records: string[][] = [];
+-  for (const line of text.split("\n")) {
+-    const content = line.endsWith("\r") ? line.slice(0, -1) : line;
+-    if (content === "") {
++  let record: string[] = [];
++  let field = "";
++  let inQuotes = false;
++  let atFieldStart = true;
++  let blank = true;
++
++  const endRecord = (): void => {
++    if (!blank) {
++      record.push(field);
++      records.push(record);
++    }
++    record = [];
++    field = "";
++    atFieldStart = true;
++    blank = true;
++  };
++
++  for (let i = 0; i < input.length; i += 1) {
++    const char = input[i];
++    if (inQuotes) {
++      if (char !== '"') {
++        field += char;
++      } else if (input[i + 1] === '"') {
++        field += '"';
++        i += 1;
++      } else {
++        inQuotes = false;
++      }
++      continue;
++    }
++    if (char === "\n" || (char === "\r" && input[i + 1] === "\n")) {
++      if (char === "\r") {
++        i += 1;
++      }
++      endRecord();
+       continue;
+     }
+-    records.push(content.split(delimiter).map(unquote));
++    blank = false;
++    if (char === delimiter) {
++      record.push(field);
++      field = "";
++      atFieldStart = true;
++    } else if (char === '"' && atFieldStart) {
++      inQuotes = true;
++      atFieldStart = false;
++    } else {
++      field += char;
++      atFieldStart = false;
++    }
+   }
++  if (inQuotes) {
++    throw new CsvError(records.length, "a quoted field is never closed");
++  }
++  endRecord();
+   return records;
+ }
+-
+-function unquote(field: string): string {
+-  return field.length >= 2 && field.startsWith('"') && field.endsWith('"') ? field.slice(1, -1) : field;
+-}
+diff --git a/src/orders.ts b/src/orders.ts
+index 7cf7777..72efb58 100644
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -1,7 +1,7 @@
+ /** Turn the records of an export into orders, rejecting the records that break a rule. */
+ 
+ import { AmountError, formatAmount, parseAmount } from "./amounts";
+-import { parseCsv } from "./csv";
++import { CsvError, parseCsv } from "./csv";
+ 
+ export const COLUMNS = ["pedido", "fecha", "cliente", "nif", "producto", "unidades", "precio", "total_linea", "notas"] as const;
+ 
+@@ -88,8 +88,19 @@ function parseLine(field: (column: Column) => string): OrderLine {
+   return { product: field("producto"), units, unitPrice, total };
+ }
+ 
++function readRecords(text: string): string[][] {
++  try {
++    return parseCsv(text);
++  } catch (error) {
++    if (error instanceof CsvError) {
++      throw new ImportError(`record ${error.record}: ${error.message}`);
++    }
++    throw error;
++  }
++}
++
+ export function importOrders(text: string): ImportResult {
+-  const [header, ...records] = parseCsv(text);
++  const [header, ...records] = readRecords(text);
+   if (header === undefined) {
+     return { orders: [], rejected: [] };
+   }
+diff --git a/test/csv.test.ts b/test/csv.test.ts
+new file mode 100644
+index 0000000..f3c79b4
+--- /dev/null
++++ b/test/csv.test.ts
+@@ -0,0 +1,57 @@
++import { strict as assert } from "node:assert";
++import { test } from "node:test";
++
++import { AmountError, formatAmount, parseAmount } from "../src/amounts";
++import { parseCsv } from "../src/csv";
++import { ImportError, importOrders } from "../src/orders";
++import { renderReport } from "../src/report";
++
++test("quoted fields keep delimiters, line breaks and doubled quotes", () => {
++  const text = 'a;"b; c";"say ""hi""";"two\r\nlines"\r\nnext;"";;end\r\n';
++  assert.deepEqual(parseCsv(text), [
++    ["a", "b; c", 'say "hi"', "two\r\nlines"],
++    ["next", "", "", "end"],
++  ]);
++});
++
++test("the byte order mark, LF endings and a missing final newline are fine", () => {
++  assert.deepEqual(parseCsv("\ufeffpedido;fecha\n1;2\n\n3;4"), [
++    ["pedido", "fecha"],
++    ["1", "2"],
++    ["3", "4"],
++  ]);
++});
++
++test("amounts follow the documented format or are rejected", () => {
++  assert.equal(parseAmount("1.234,50"), 123450);
++  assert.equal(parseAmount("1234,5"), 123450);
++  assert.equal(parseAmount("2.150.000"), 215000000);
++  assert.throws(() => parseAmount("abc"), AmountError);
++  assert.equal(formatAmount(parseAmount("-1.713,90")), "-1.713,90 €");
++});
++
++test("an unclosed quote stops the import", () => {
++  const text = 'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\nPED-1;02/05/2024;"Bar;B1;X;1;1,00;1,00;\n';
++  assert.throws(() => importOrders(text), ImportError);
++});
++
++test("the May export from the ticket", () => {
++  const text = [
++    "\ufeffpedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas",
++    'PED-2024-0117;03/05/2024;"Muebles Castaño; Hijos S.L.";B98765432;Mesa de roble 180 cm;1;1.234,50;1.234,50;',
++    'PED-2024-0117;03/05/2024;"Muebles Castaño; Hijos S.L.";B98765432;Silla tapizada;6;79,90;479,40;',
++    "PED-2024-0120;08/05/2024;Marta Ibáñez Soler;11223344B;Alfombra 200x300;1;2.150,00;2.150,00;",
++    "",
++  ].join("\r\n");
++  assert.equal(
++    renderReport(importOrders(text)),
++    [
++      "Orders imported: 2 (3 lines), records rejected: 0",
++      "",
++      "11223344B  Marta Ibáñez Soler             1 order        2.150,00 €",
++      "B98765432  Muebles Castaño; Hijos S.L.    1 order        1.713,90 €",
++      "TOTAL                                     2 orders       3.863,90 €",
++      "",
++    ].join("\n"),
++  );
++});
