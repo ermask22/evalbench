@@ -1,0 +1,13 @@
+# Harness state: run records, logs, reports, build caches.
+/.evalbench/
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Node toolchain (installed by make setup)
+/toolchain/node_modules/

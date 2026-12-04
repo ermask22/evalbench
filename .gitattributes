@@ -1,0 +1,7 @@
+# Store and check out every text file with LF endings, on every platform.
+# Shell scripts with CRLF fail with "$'\r': command not found" and patches stop applying.
+* text=auto eol=lf
+*.patch text eol=lf -whitespace
+*.gz binary
+*.tar binary
+*.png binary
