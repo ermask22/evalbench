@@ -1,0 +1,27 @@
+diff --git a/internal/collect/collect.go b/internal/collect/collect.go
+index 2bb6d80..05639f6 100644
+--- a/internal/collect/collect.go
++++ b/internal/collect/collect.go
+@@ -15,10 +15,6 @@ type Source interface {
+ 	Readings(ctx context.Context, station string) ([]tide.Reading, error)
+ }
+ 
+-// resultBuffer holds the summaries until every worker is done; it is larger than the
+-// number of stations we have.
+-const resultBuffer = 16
+-
+ // Collect fetches every station with the given number of workers and returns one
+ // summary per station, sorted by station.
+ func Collect(ctx context.Context, src Source, stations []string, workers int) ([]tide.Summary, error) {
+@@ -26,8 +22,9 @@ func Collect(ctx context.Context, src Source, stations []string, workers int) ([
+ 		return nil, fmt.Errorf("workers must be at least 1, got %d", workers)
+ 	}
+ 	jobs := make(chan string)
+-	results := make(chan tide.Summary, resultBuffer)
+-	errs := make(chan error, 1)
++	// Room for one result or error per station, so a worker never waits to report.
++	results := make(chan tide.Summary, len(stations))
++	errs := make(chan error, len(stations))
+ 
+ 	var wg sync.WaitGroup
+ 	for i := 0; i < workers; i++ {

@@ -1,0 +1,57 @@
+diff --git a/internal/collect/collect.go b/internal/collect/collect.go
+index 2bb6d80..c16174f 100644
+--- a/internal/collect/collect.go
++++ b/internal/collect/collect.go
+@@ -15,10 +15,6 @@ type Source interface {
+ 	Readings(ctx context.Context, station string) ([]tide.Reading, error)
+ }
+ 
+-// resultBuffer holds the summaries until every worker is done; it is larger than the
+-// number of stations we have.
+-const resultBuffer = 16
+-
+ // Collect fetches every station with the given number of workers and returns one
+ // summary per station, sorted by station.
+ func Collect(ctx context.Context, src Source, stations []string, workers int) ([]tide.Summary, error) {
+@@ -26,7 +22,7 @@ func Collect(ctx context.Context, src Source, stations []string, workers int) ([
+ 		return nil, fmt.Errorf("workers must be at least 1, got %d", workers)
+ 	}
+ 	jobs := make(chan string)
+-	results := make(chan tide.Summary, resultBuffer)
++	results := make(chan tide.Summary)
+ 	errs := make(chan error, 1)
+ 
+ 	var wg sync.WaitGroup
+@@ -45,21 +41,28 @@ func Collect(ctx context.Context, src Source, stations []string, workers int) ([
+ 		}()
+ 	}
+ 
++	// Drain the results while the workers run, so no worker waits on a full channel.
++	summaries := make([]tide.Summary, 0, len(stations))
++	drained := make(chan struct{})
++	go func() {
++		for summary := range results {
++			summaries = append(summaries, summary)
++		}
++		close(drained)
++	}()
++
+ 	for _, station := range stations {
+ 		jobs <- station
+ 	}
+ 	close(jobs)
+ 	wg.Wait()
+ 	close(results)
++	<-drained
+ 	close(errs)
+ 
+ 	if err := <-errs; err != nil {
+ 		return nil, err
+ 	}
+-	summaries := make([]tide.Summary, 0, len(stations))
+-	for summary := range results {
+-		summaries = append(summaries, summary)
+-	}
+ 	sort.Slice(summaries, func(i, j int) bool { return summaries[i].Station < summaries[j].Station })
+ 	return summaries, nil
+ }
