@@ -1,0 +1,16 @@
+{
+  "name": "telemetria-anclajes",
+  "version": "1.6.0",
+  "private": true,
+  "description": "Daily telemetry report for the bike-share docks.",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test \"dist/test/**/*.test.js\"",
+    "report": "node dist/src/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

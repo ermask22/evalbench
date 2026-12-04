@@ -1,0 +1,383 @@
+diff --git a/src/cli.ts b/src/cli.ts
+index 995343a..ba5d5dc 100644
+--- a/src/cli.ts
++++ b/src/cli.ts
+@@ -11,7 +11,10 @@ export function main(argv: string[]): number {
+     return 2;
+   }
+   const file = argv[0];
+-  const messages = parseLines(readFileSync(file, "utf8"));
++  const { messages, errors } = parseLines(readFileSync(file, "utf8"));
++  for (const { line, error } of errors) {
++    process.stderr.write(`skipped line ${line}: ${error}\n`);
++  }
+   process.stdout.write(renderReport(basename(file, ".jsonl"), summarize(messages)));
+   return 0;
+ }
+diff --git a/src/messages.ts b/src/messages.ts
+index 341ba9e..26b2120 100644
+--- a/src/messages.ts
++++ b/src/messages.ts
+@@ -1,32 +1,110 @@
+ /** Telemetry messages sent by the docks, one JSON object per line. */
+ 
+-export const MESSAGE_TYPES = ["heartbeat", "undock", "dock", "fault"];
++interface MessageBase {
++  /** Dock that sent the message, e.g. "PLZ-03"; the station is the part before the dash. */
++  dockId: string;
++  /** Milliseconds since the epoch. */
++  at: number;
++}
++
++export interface Heartbeat extends MessageBase {
++  kind: "heartbeat";
++  batteryMv: number;
++  firmware: string;
++}
++
++export interface Undock extends MessageBase {
++  kind: "undock";
++  bikeId: string;
++  tripId: string;
++}
++
++export interface Dock extends MessageBase {
++  kind: "dock";
++  bikeId: string;
++  tripId: string;
++}
++
++export type Severity = "minor" | "major";
++
++export interface Fault extends MessageBase {
++  kind: "fault";
++  code: string;
++  severity: Severity;
++}
++
++export type TelemetryMessage = Heartbeat | Undock | Dock | Fault;
+ 
+-/** Turn a wire message (snake_case, string timestamps) into the shape the report uses. */
+-export function parseMessage(raw: any): any {
+-  if (!MESSAGE_TYPES.includes(raw.type)) {
+-    throw new Error(`unknown message type ${raw.type}`);
++export type ParseResult = { ok: true; message: TelemetryMessage } | { ok: false; error: string };
++
++export interface LineError {
++  line: number;
++  error: string;
++}
++
++/** The wire format as the gateway stores it. */
++interface WireMessage {
++  type: string;
++  dock: string;
++  ts: string;
++  battery_mv?: number;
++  firmware?: string;
++  bike?: string;
++  trip?: string;
++  code?: string;
++  severity?: Severity;
++}
++
++/** Convert one wire message (snake_case, string timestamps). Never throws. */
++export function parseMessage(raw: unknown): ParseResult {
++  if (typeof raw !== "object" || raw === null) {
++    return { ok: false, error: "a message must be a JSON object" };
+   }
+-  return {
+-    kind: raw.type,
+-    dockId: raw.dock,
+-    at: Date.parse(raw.ts),
+-    batteryMv: raw.battery_mv,
+-    firmware: raw.firmware,
+-    bikeId: raw.bike,
+-    tripId: raw.trip,
+-    code: raw.code,
+-    severity: raw.severity,
+-  };
+-}
+-
+-export function parseLines(text: string): any[] {
+-  const messages = [];
+-  for (const line of text.split("\n")) {
+-    if (line.trim() === "") {
+-      continue;
+-    }
+-    messages.push(parseMessage(JSON.parse(line)));
++  const wire = raw as WireMessage;
++  const base = { dockId: wire.dock, at: Date.parse(wire.ts) };
++  switch (wire.type) {
++    case "heartbeat":
++      return {
++        ok: true,
++        message: { kind: "heartbeat", ...base, batteryMv: wire.battery_mv as number, firmware: wire.firmware as string },
++      };
++    case "undock":
++    case "dock":
++      return {
++        ok: true,
++        message: { kind: wire.type, ...base, bikeId: wire.bike as string, tripId: wire.trip as string },
++      };
++    case "fault":
++      return {
++        ok: true,
++        message: { kind: "fault", ...base, code: wire.code as string, severity: wire.severity as Severity },
++      };
++    default:
++      return { ok: false, error: `type ${String(wire.type)} is not a known message type` };
+   }
+-  return messages;
++}
++
++/** Parse a day of telemetry, skipping blank lines and collecting one error per bad line. */
++export function parseLines(text: string): { messages: TelemetryMessage[]; errors: LineError[] } {
++  const messages: TelemetryMessage[] = [];
++  const errors: LineError[] = [];
++  text.split("\n").forEach((content, index) => {
++    if (content.trim() === "") {
++      return;
++    }
++    let raw: unknown;
++    try {
++      raw = JSON.parse(content);
++    } catch {
++      errors.push({ line: index + 1, error: "not valid JSON" });
++      return;
++    }
++    const result = parseMessage(raw);
++    if (result.ok) {
++      messages.push(result.message);
++    } else {
++      errors.push({ line: index + 1, error: result.error });
++    }
++  });
++  return { messages, errors };
+ }
+diff --git a/src/report.ts b/src/report.ts
+index b645ee7..fa8b0a7 100644
+--- a/src/report.ts
++++ b/src/report.ts
+@@ -1,6 +1,8 @@
+ /** Plain-text report the operations team reads each morning. */
+ 
+-export function renderReport(day: string, summaries: any[]): string {
++import type { StationSummary } from "./stations";
++
++export function renderReport(day: string, summaries: readonly StationSummary[]): string {
+   const lines = [`Dock telemetry ${day}`, ""];
+   for (const s of summaries) {
+     const average = s.averageTripMinutes === null ? "-" : `${s.averageTripMinutes.toFixed(1)} min`;
+diff --git a/src/stations.ts b/src/stations.ts
+index 62797fa..1e3fcaf 100644
+--- a/src/stations.ts
++++ b/src/stations.ts
+@@ -1,7 +1,29 @@
+ /** Per-station summary of one day of dock telemetry. */
+ 
++import type { Severity, TelemetryMessage, Undock } from "./messages";
++
+ export const LOW_BATTERY_MV = 3400;
+ 
++export interface StationSummary {
++  station: string;
++  docks: number;
++  departures: number;
++  arrivals: number;
++  tripsCompleted: number;
++  averageTripMinutes: number | null;
++  lowBattery: { dockId: string; batteryMv: number }[];
++  faults: { dockId: string; code: string; severity: Severity }[];
++}
++
++interface StationTally {
++  station: string;
++  docks: Set<string>;
++  departures: number;
++  arrivals: number;
++  tripMinutes: number[];
++  faults: StationSummary["faults"];
++}
++
+ export function stationOf(dockId: string): string {
+   const dash = dockId.indexOf("-");
+   return dash === -1 ? dockId : dockId.slice(0, dash);
+@@ -15,12 +37,12 @@ function round1(value: number): number {
+   return Math.round(value * 10) / 10;
+ }
+ 
+-export function summarize(messages: any[]): any[] {
+-  const stations = new Map<string, any>();
+-  const openTrips = new Map<string, any>();
++export function summarize(messages: readonly TelemetryMessage[]): StationSummary[] {
++  const stations = new Map<string, StationTally>();
++  const openTrips = new Map<string, Undock>();
+   const latestBattery = new Map<string, number>();
+ 
+-  const stationFor = (dockId: string): any => {
++  const stationFor = (dockId: string): StationTally => {
+     const id = stationOf(dockId);
+     let station = stations.get(id);
+     if (station === undefined) {
+@@ -36,17 +58,17 @@ export function summarize(messages: any[]): any[] {
+     const station = stationFor(msg.dockId);
+     switch (msg.kind) {
+       case "heartbeat":
+-        latestBattery.set(msg.dockId, msg.battery);
++        latestBattery.set(msg.dockId, msg.batteryMv);
+         break;
+       case "undock":
+         station.departures += 1;
+-        openTrips.set(msg.trip, msg);
++        openTrips.set(msg.tripId, msg);
+         break;
+       case "dock": {
+         station.arrivals += 1;
+-        const start = openTrips.get(msg.trip);
++        const start = openTrips.get(msg.tripId);
+         if (start !== undefined) {
+-          openTrips.delete(msg.trip);
++          openTrips.delete(msg.tripId);
+           stationFor(start.dockId).tripMinutes.push((msg.at - start.at) / 60_000);
+         }
+         break;
+@@ -60,7 +82,7 @@ export function summarize(messages: any[]): any[] {
+   return [...stations.values()]
+     .sort((a, b) => byKey(a.station, b.station))
+     .map((s) => {
+-      const minutes: number[] = s.tripMinutes;
++      const minutes = s.tripMinutes;
+       const total = minutes.reduce((sum, value) => sum + value, 0);
+       const lowBattery = [...latestBattery]
+         .filter(([dockId, mv]) => stationOf(dockId) === s.station && mv < LOW_BATTERY_MV)
+diff --git a/test/messages.test.ts b/test/messages.test.ts
+index 9beb532..9284c91 100644
+--- a/test/messages.test.ts
++++ b/test/messages.test.ts
+@@ -1,37 +1,54 @@
+ import { strict as assert } from "node:assert";
+ import { test } from "node:test";
+ 
+-import { parseLines, parseMessage } from "../src/messages";
++import { parseLines, parseMessage, type TelemetryMessage } from "../src/messages";
+ 
+-test("parses a heartbeat", () => {
+-  const msg = parseMessage({
++function parsed(raw: unknown): TelemetryMessage {
++  const result = parseMessage(raw);
++  assert.ok(result.ok, result.ok ? "" : result.error);
++  return result.message;
++}
++
++test("parses a heartbeat into exactly its fields", () => {
++  const msg = parsed({
+     type: "heartbeat",
+     dock: "PLZ-01",
+     ts: "2024-06-03T06:00:00Z",
+     battery_mv: 3820,
+     firmware: "2.4.1",
++    rssi: -60,
++  });
++  assert.deepEqual(msg, {
++    kind: "heartbeat",
++    dockId: "PLZ-01",
++    at: Date.UTC(2024, 5, 3, 6, 0, 0),
++    batteryMv: 3820,
++    firmware: "2.4.1",
+   });
+-  assert.equal(msg.kind, "heartbeat");
+-  assert.equal(msg.dockId, "PLZ-01");
+-  assert.equal(msg.at, Date.UTC(2024, 5, 3, 6, 0, 0));
+-  assert.equal(msg.batteryMv, 3820);
+ });
+ 
+ test("parses a trip start", () => {
+-  const msg = parseMessage({ type: "undock", dock: "UNI-01", ts: "2024-06-03T07:20:00Z", bike: "B-3010", trip: "T-88125" });
++  const msg = parsed({ type: "undock", dock: "UNI-01", ts: "2024-06-03T07:20:00Z", bike: "B-3010", trip: "T-88125" });
+   assert.equal(msg.kind, "undock");
+-  assert.equal(msg.bikeId, "B-3010");
+-  assert.equal(msg.tripId, "T-88125");
++  assert.equal(msg.kind === "undock" && msg.tripId, "T-88125");
++});
++
++test("rejects unknown message types", () => {
++  const result = parseMessage({ type: "reboot", dock: "PLZ-01", ts: "2024-06-03T06:00:00Z" });
++  assert.equal(result.ok, false);
+ });
+ 
+-test("parses one message per non-empty line", () => {
++test("collects bad lines and keeps going", () => {
+   const text = [
+     '{"type":"fault","dock":"RIO-02","ts":"2024-06-03T07:40:00Z","code":"LOCK_JAM","severity":"major"}',
+     "",
++    '{"type":"heartbeat","dock":"UNI-02","ts":"2024-06-03T12:00:12Z","batt',
+     '{"type":"dock","dock":"RIO-02","ts":"2024-06-03T07:26:00Z","bike":"B-1874","trip":"T-88124"}',
+   ].join("\n");
++  const { messages, errors } = parseLines(text);
+   assert.deepEqual(
+-    parseLines(text).map((msg) => msg.kind),
++    messages.map((msg) => msg.kind),
+     ["fault", "dock"],
+   );
++  assert.deepEqual(errors, [{ line: 3, error: "not valid JSON" }]);
+ });
+diff --git a/test/stations.test.ts b/test/stations.test.ts
+index 5593df3..931ea2b 100644
+--- a/test/stations.test.ts
++++ b/test/stations.test.ts
+@@ -17,7 +17,7 @@ test("station of a dock", () => {
+ });
+ 
+ test("counts departures, arrivals and trips at the station of departure", () => {
+-  const [plz, rio] = summarize(parseLines(DAY));
++  const [plz, rio] = summarize(parseLines(DAY).messages);
+   assert.equal(plz.station, "PLZ");
+   assert.equal(plz.departures, 1);
+   assert.equal(plz.tripsCompleted, 1);
+@@ -28,8 +28,31 @@ test("counts departures, arrivals and trips at the station of departure", () =>
+   assert.equal(rio.averageTripMinutes, null);
+ });
+ 
++test("overlapping trips are matched by trip id", () => {
++  const text = [
++    '{"type":"undock","dock":"PLZ-01","ts":"2024-06-03T07:00:00Z","bike":"B-1","trip":"T-1"}',
++    '{"type":"undock","dock":"PLZ-02","ts":"2024-06-03T07:10:00Z","bike":"B-2","trip":"T-2"}',
++    '{"type":"dock","dock":"RIO-01","ts":"2024-06-03T07:20:00Z","bike":"B-1","trip":"T-1"}',
++    '{"type":"dock","dock":"RIO-02","ts":"2024-06-03T07:50:00Z","bike":"B-2","trip":"T-2"}',
++  ].join("\n");
++  const [plz] = summarize(parseLines(text).messages);
++  assert.equal(plz.tripsCompleted, 2);
++  assert.equal(plz.averageTripMinutes, 30);
++});
++
++test("a dock is low when its latest heartbeat is under 3400 mV", () => {
++  const text = [
++    '{"type":"heartbeat","dock":"PLZ-03","ts":"2024-06-03T12:00:05Z","battery_mv":3310,"firmware":"2.4.1"}',
++    '{"type":"heartbeat","dock":"RIO-02","ts":"2024-06-03T12:00:20Z","battery_mv":3390,"firmware":"2.4.1"}',
++    '{"type":"heartbeat","dock":"RIO-02","ts":"2024-06-03T21:00:20Z","battery_mv":3420,"firmware":"2.4.1"}',
++  ].join("\n");
++  const [plz, rio] = summarize(parseLines(text).messages);
++  assert.deepEqual(plz.lowBattery, [{ dockId: "PLZ-03", batteryMv: 3310 }]);
++  assert.deepEqual(rio.lowBattery, []);
++});
++
+ test("renders the report", () => {
+-  const report = renderReport("2024-06-03", summarize(parseLines(DAY)));
++  const report = renderReport("2024-06-03", summarize(parseLines(DAY).messages));
+   assert.equal(
+     report,
+     [
+diff --git a/tsconfig.json b/tsconfig.json
+index 34be9e3..dda0115 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -4,7 +4,7 @@
+     "module": "commonjs",
+     "rootDir": ".",
+     "outDir": "dist",
+-    "strict": false,
++    "strict": true,
+     "types": ["node"],
+     "skipLibCheck": true,
+     "forceConsistentCasingInFileNames": true

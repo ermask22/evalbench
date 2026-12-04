@@ -5,6 +5,7 @@
   "description": "Pinned Node tools used by the TypeScript task verifiers.",
   "license": "MIT",
   "devDependencies": {
+    "@types/node": "22.20.7",
     "typescript": "5.9.3"
   }
 }
