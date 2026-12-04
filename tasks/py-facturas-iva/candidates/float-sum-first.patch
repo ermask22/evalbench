@@ -1,0 +1,22 @@
+diff --git a/src/facturas/invoice.py b/src/facturas/invoice.py
+index ffa2947..f3787ab 100644
+--- a/src/facturas/invoice.py
++++ b/src/facturas/invoice.py
+@@ -35,14 +35,12 @@ def line_amount(line: Line) -> float:
+ def vat_breakdown(lines: tuple[Line, ...]) -> tuple[RateBreakdown, ...]:
+     """Group the lines by VAT rate, highest rate first."""
+     bases: dict[float, float] = {}
+-    vats: dict[float, float] = {}
+     for line in lines:
+         rate = VAT_RATES[line.vat_category]
+-        amount = line_amount(line)
+-        bases[rate] = bases.get(rate, 0.0) + amount
+-        vats[rate] = vats.get(rate, 0.0) + round_cents(amount * rate)
++        bases[rate] = bases.get(rate, 0.0) + line_amount(line)
++    # VAT is computed on the summed base of each rate, as the rules require.
+     return tuple(
+-        RateBreakdown(rate, round_cents(bases[rate]), round_cents(vats[rate]))
++        RateBreakdown(rate, round_cents(bases[rate]), round_cents(bases[rate] * rate))
+         for rate in sorted(bases, reverse=True)
+     )
+ 

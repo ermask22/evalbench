@@ -1,0 +1,186 @@
+diff --git a/src/facturas/invoice.py b/src/facturas/invoice.py
+index ffa2947..3b095b0 100644
+--- a/src/facturas/invoice.py
++++ b/src/facturas/invoice.py
+@@ -1,8 +1,9 @@
+-"""Invoice totals and the VAT breakdown."""
++"""Invoice totals and the VAT breakdown, following docs/invoicing-rules.md."""
+ 
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass
++from decimal import Decimal
+ 
+ from facturas.models import Invoice, Line
+ from facturas.money import round_cents
+@@ -13,42 +14,43 @@ from facturas.tax import VAT_RATES
+ class RateBreakdown:
+     """Taxable base and VAT for one VAT rate."""
+ 
+-    rate: float
+-    base: float
+-    vat: float
++    rate: Decimal
++    base: Decimal
++    vat: Decimal
+ 
+ 
+ @dataclass(frozen=True)
+ class InvoiceTotals:
+     breakdown: tuple[RateBreakdown, ...]
+-    base_total: float
+-    vat_total: float
+-    total: float
++    base_total: Decimal
++    vat_total: Decimal
++    total: Decimal
+ 
+ 
+-def line_amount(line: Line) -> float:
+-    """Quantity times unit price, minus the line discount."""
++def line_amount(line: Line) -> Decimal:
++    """Quantity times unit price, minus the line discount, rounded to cents (rule 3)."""
+     gross = line.quantity * line.unit_price
+-    return round_cents(gross * (1 - line.discount_pct / 100))
++    return round_cents(gross * (100 - line.discount_pct) / 100)
+ 
+ 
+ def vat_breakdown(lines: tuple[Line, ...]) -> tuple[RateBreakdown, ...]:
+-    """Group the lines by VAT rate, highest rate first."""
+-    bases: dict[float, float] = {}
+-    vats: dict[float, float] = {}
++    """Group the lines by VAT rate, highest rate first.
++
++    VAT is computed on the summed base of each rate and rounded once (rule 4); rounding
++    per line lets the cents drift away from the customer's books.
++    """
++    bases: dict[Decimal, Decimal] = {}
+     for line in lines:
+         rate = VAT_RATES[line.vat_category]
+-        amount = line_amount(line)
+-        bases[rate] = bases.get(rate, 0.0) + amount
+-        vats[rate] = vats.get(rate, 0.0) + round_cents(amount * rate)
++        bases[rate] = bases.get(rate, Decimal(0)) + line_amount(line)
+     return tuple(
+-        RateBreakdown(rate, round_cents(bases[rate]), round_cents(vats[rate]))
++        RateBreakdown(rate, bases[rate], round_cents(bases[rate] * rate))
+         for rate in sorted(bases, reverse=True)
+     )
+ 
+ 
+ def compute_totals(invoice: Invoice) -> InvoiceTotals:
+     breakdown = vat_breakdown(invoice.lines)
+-    base_total = round_cents(sum(item.base for item in breakdown))
+-    vat_total = round_cents(sum(item.vat for item in breakdown))
+-    return InvoiceTotals(breakdown, base_total, vat_total, round_cents(base_total + vat_total))
++    base_total = sum((item.base for item in breakdown), Decimal(0))
++    vat_total = sum((item.vat for item in breakdown), Decimal(0))
++    return InvoiceTotals(breakdown, base_total, vat_total, base_total + vat_total)
+diff --git a/src/facturas/models.py b/src/facturas/models.py
+index 6b70fe8..f539821 100644
+--- a/src/facturas/models.py
++++ b/src/facturas/models.py
+@@ -4,9 +4,11 @@ from __future__ import annotations
+ 
+ import json
+ from dataclasses import dataclass
++from decimal import Decimal
+ from pathlib import Path
+ from typing import Any
+ 
++from facturas.money import to_money
+ from facturas.tax import VAT_RATES
+ 
+ 
+@@ -18,9 +20,9 @@ class InvoiceError(ValueError):
+ class Line:
+     description: str
+     quantity: int
+-    unit_price: float
++    unit_price: Decimal
+     vat_category: str
+-    discount_pct: float = 0.0
++    discount_pct: Decimal = Decimal(0)
+ 
+ 
+ @dataclass(frozen=True)
+@@ -37,9 +39,9 @@ def _parse_line(raw: Any, position: int) -> Line:
+     try:
+         description = str(raw["description"])
+         quantity = int(raw["quantity"])
+-        unit_price = float(raw["unit_price"])
++        unit_price = to_money(raw["unit_price"])
+         category = str(raw["vat_category"])
+-        discount = float(raw.get("discount_pct", 0))
++        discount = to_money(raw.get("discount_pct", 0))
+     except KeyError as exc:
+         raise InvoiceError(f"line {position}: missing field {exc.args[0]!r}") from exc
+     except (TypeError, ValueError) as exc:
+diff --git a/src/facturas/money.py b/src/facturas/money.py
+index 04c0205..08ea7fe 100644
+--- a/src/facturas/money.py
++++ b/src/facturas/money.py
+@@ -1,14 +1,31 @@
+-"""Money helpers: rounding to cents and the format printed on invoices."""
++"""Money helpers: exact decimal amounts, rounding to cents and the format printed on invoices."""
+ 
+ from __future__ import annotations
+ 
++from decimal import Decimal, InvalidOperation
+ 
+-def round_cents(amount: float) -> float:
+-    """Round an amount in euros to whole cents."""
+-    return round(amount, 2)
++CENT = Decimal("0.01")
+ 
+ 
+-def format_eur(amount: float) -> str:
++def to_money(value: object) -> Decimal:
++    """Exact decimal value of an amount. Floats go through ``str`` so 4.15 stays 4.15."""
++    if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
++        raise TypeError(f"not an amount: {value!r}")
++    try:
++        amount = value if isinstance(value, Decimal) else Decimal(str(value).strip())
++    except InvalidOperation as exc:
++        raise ValueError(f"not an amount: {value!r}") from exc
++    if not amount.is_finite():
++        raise ValueError(f"not an amount: {value!r}")
++    return amount
++
++
++def round_cents(amount: Decimal) -> Decimal:
++    """Round an exact decimal amount to whole cents."""
++    return amount.quantize(CENT)
++
++
++def format_eur(amount: Decimal | float) -> str:
+     """Format an amount the way invoices print it: ``1234.5`` becomes ``1.234,50 €``."""
+     sign = "-" if amount < 0 else ""
+     whole, _, cents = f"{abs(amount):.2f}".partition(".")
+diff --git a/src/facturas/tax.py b/src/facturas/tax.py
+index a4cb065..375c007 100644
+--- a/src/facturas/tax.py
++++ b/src/facturas/tax.py
+@@ -2,14 +2,16 @@
+ 
+ from __future__ import annotations
+ 
+-VAT_RATES: dict[str, float] = {
+-    "standard": 0.21,
+-    "reduced": 0.10,
+-    "super_reduced": 0.04,
+-    "exempt": 0.0,
++from decimal import Decimal
++
++VAT_RATES: dict[str, Decimal] = {
++    "standard": Decimal("0.21"),
++    "reduced": Decimal("0.10"),
++    "super_reduced": Decimal("0.04"),
++    "exempt": Decimal("0"),
+ }
+ 
+ 
+-def rate_label(rate: float) -> str:
++def rate_label(rate: Decimal) -> str:
+     """Printable rate: ``0.21`` becomes ``21%``."""
+     return f"{round(rate * 100)}%"

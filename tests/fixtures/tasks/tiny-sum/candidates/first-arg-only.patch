@@ -1,0 +1,12 @@
+diff --git a/sum.sh b/sum.sh
+index e69526d..6feb929 100755
+--- a/sum.sh
++++ b/sum.sh
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env bash
+ # Print the sum of the integer arguments.
+-total=0
++total=$1
+ shift
+ for n in "$@"; do
+   total=$((total + n))

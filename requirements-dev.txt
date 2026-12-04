@@ -1,0 +1,5 @@
+# Development tools for the harness, pinned so lint and type results do not drift.
+# The harness itself has no runtime dependencies.
+pytest==9.2.0
+ruff==0.17.6
+mypy==2.4.1
