@@ -24,8 +24,12 @@ SKIPPED_DIRS = {
     ".ruff_cache",
     ".pytest_cache",
 }
-# Built from parts so this file does not match itself.
-UNFINISHED = re.compile(r"\b(?:" + "TO" + "DO|FIX" + "ME|X" + "XX)\b")
+# Markers of unfinished work and placeholder text, built from parts so this file does not
+# match itself.
+UNFINISHED = re.compile(
+    r"\b(?:" + "TO" + "DO|FIX" + "ME|X" + "XX|T" + "BD|NotImplemented" + r"Error)\b"
+    r"|(?i:lorem" + r"\s+ipsum)"
+)
 # Ways to skip a test in the languages of the repository (pytest, go test, node:test),
 # also built so that this file does not match itself.
 SKIPPING = re.compile(
