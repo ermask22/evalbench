@@ -117,10 +117,11 @@ that `validate` would reject for its structure or its files, never writes inside
 `tasks/`, and under `--out` replaces only the folders of earlier exports.
 
 Harbor sends usage telemetry unless it is turned off, so set both variables for every
-Harbor command:
+Harbor command. It writes the results of each run under `jobs/` in the current folder
+unless `--jobs-dir` says where:
 
 ```
-HARBOR_TELEMETRY=0 DO_NOT_TRACK=1 harbor run --path /tmp/harbor-tasks --agent oracle
+HARBOR_TELEMETRY=0 DO_NOT_TRACK=1 harbor run --path /tmp/harbor-tasks --agent oracle --jobs-dir /tmp/harbor-jobs
 ```
 
 `make harbor-check` makes the whole round trip. It installs the pinned Harbor into
