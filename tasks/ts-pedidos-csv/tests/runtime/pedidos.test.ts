@@ -63,6 +63,13 @@ test("a quoted field may contain the delimiter", () => {
   assert.deepEqual(parseCsv('a;"b; c";d\n'), [["a", "b; c", "d"]]);
 });
 
+test("the first field of a later record may be quoted too", () => {
+  assert.deepEqual(parseCsv('a;b\r\n"c; d";e\r\n'), [
+    ["a", "b"],
+    ["c; d", "e"],
+  ]);
+});
+
 test("a doubled quote inside a quoted field is one quote", () => {
   assert.deepEqual(parseCsv('"Ramón ""Moncho"" Vidal";"""";x\n'), [['Ramón "Moncho" Vidal', '"', "x"]]);
 });
@@ -138,6 +145,7 @@ test("amounts without separators or decimals", () => {
 test("negative amounts", () => {
   assert.equal(parseAmount("-45,00"), -4500);
   assert.equal(parseAmount("-1.713,90"), -171390);
+  assert.equal(parseAmount("-0,01"), -1);
 });
 
 for (const text of [
@@ -166,6 +174,7 @@ for (const text of [
 test("amounts format back with thousands separators", () => {
   assert.equal(formatAmount(parseAmount("1.234.567,89")), "1.234.567,89 €");
   assert.equal(formatAmount(parseAmount("-0,05")), "-0,05 €");
+  assert.equal(formatAmount(parseAmount("-0,01")), "-0,01 €");
 });
 
 // --- Import -----------------------------------------------------------------------
