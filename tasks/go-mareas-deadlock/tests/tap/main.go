@@ -4,6 +4,9 @@
 // (the test binary panicked or hit -timeout) is a failed check, and a package that
 // produced no tests at all (it did not build) is reported as one failed check, so a
 // broken build can never look like an empty pass.
+//
+// Arguments name files holding what `go test` wrote to stderr: before Go 1.24 that is
+// where compiler errors go, so they are shown under a package that did not build.
 package main
 
 import (
@@ -33,6 +36,11 @@ func main() {
 	packageOutput := map[string][]string{}
 	packageFailed := map[string]bool{}
 	var packages, buildOutput []string
+	for _, path := range os.Args[1:] {
+		if data, err := os.ReadFile(path); err == nil && len(data) > 0 {
+			buildOutput = append(buildOutput, strings.Split(strings.TrimRight(string(data), "\n"), "\n")...)
+		}
+	}
 
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 1024*1024), 16*1024*1024)

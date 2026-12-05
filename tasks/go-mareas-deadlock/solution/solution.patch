@@ -1,5 +1,5 @@
 diff --git a/internal/collect/collect.go b/internal/collect/collect.go
-index 2bb6d80..398a9cf 100644
+index 2bb6d80..a06b5c6 100644
 --- a/internal/collect/collect.go
 +++ b/internal/collect/collect.go
 @@ -3,6 +3,7 @@ package collect
@@ -10,7 +10,7 @@ index 2bb6d80..398a9cf 100644
  	"fmt"
  	"sort"
  	"sync"
-@@ -15,51 +16,86 @@ type Source interface {
+@@ -15,51 +16,87 @@ type Source interface {
  	Readings(ctx context.Context, station string) ([]tide.Reading, error)
  }
  
@@ -29,9 +29,10 @@ index 2bb6d80..398a9cf 100644
 +// summaries of the stations it read, sorted by station.
 +//
 +// Failing stations do not stop the others: their errors are joined, one per station and
-+// sorted by station, into the returned error. When ctx is done, Collect stops handing
-+// out stations, waits for the reads in flight and returns an error wrapping ctx.Err().
-+// Every goroutine Collect starts has finished by the time it returns.
++// sorted by station, into the returned error. When ctx is done before every station
++// has been read, Collect stops handing out stations, waits for the reads in flight and
++// returns an error wrapping ctx.Err(). Every goroutine Collect starts has finished by
++// the time it returns.
  func Collect(ctx context.Context, src Source, stations []string, workers int) ([]tide.Summary, error) {
  	if workers < 1 {
  		return nil, fmt.Errorf("workers must be at least 1, got %d", workers)

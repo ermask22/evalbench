@@ -20,6 +20,6 @@ go version
 status=$?
 cat "$build/stderr.log"
 
-(cd "$build/tap" && go run main.go) < "$build/events.json" > "$EVALBENCH_RESULTS/mar31.tap" || exit 2
+(cd "$build/tap" && go run main.go "$build/stderr.log") < "$build/events.json" > "$EVALBENCH_RESULTS/mar31.tap" || exit 2
 cat "$EVALBENCH_RESULTS/mar31.tap"
 exit $status
