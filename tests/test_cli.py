@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import re
 import runpy
+import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +15,7 @@ from evalbench.cli import main
 from evalbench.layout import Layout
 from evalbench.store import load_records
 from evalbench.taskspec import Task
-from tests.helpers import write
+from tests.helpers import MUTABLE_SOLUTION, write
 
 
 def cli(bench: Layout, *args: str) -> int:
@@ -118,6 +120,7 @@ def test_usage_errors(bench: Layout, tmp_path: Path, capsys: pytest.CaptureFixtu
         (["validate", "--repeat", "0"], "--repeat: must be at least 1, got 0"),
         (["report", "--last", "-1"], "--last: must be at least 0, got -1"),
         (["report", "--last", "many"], "--last: not a whole number: 'many'"),
+        (["mutate", "tiny-sum", "--limit", "0"], "--limit: must be at least 1, got 0"),
     ],
 )
 def test_bad_counts_are_usage_errors(
@@ -148,6 +151,55 @@ def test_validate_reports_invalid_tasks(
         in out
     )
     assert "INVALID tiny-sum" in out
+
+
+def test_mutate_lists_every_mutant_and_shows_the_survivors(
+    bench: Layout, task: Task, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(task.solution_patch, MUTABLE_SOLUTION)
+    assert cli(bench, "mutate", "tiny-sum") == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:2] == ["mutate    tiny-sum  backend=local", "mutants   2 to run"]
+    assert re.fullmatch(r"solution  all 4 checks passed \(\d+\.\ds\)", lines[2])
+    assert lines[3:8] == [
+        "killed    sum.sh:3  '0' -> '1'",
+        "SURVIVED  sum.sh:8  '0' -> '1'",
+        "          before  exit 0",
+        "          after   exit 1",
+        "2 mutants: 1 killed, 1 survived (mutation score 50.0%)",
+    ]
+    assert lines[8].startswith("report    ")
+    assert lines[8].endswith("/.evalbench/mutate/tiny-sum/report.json")
+    assert len(lines) == 9
+
+
+def test_mutate_with_a_limit(bench: Layout, task: Task, capsys: pytest.CaptureFixture[str]) -> None:
+    write(task.solution_patch, MUTABLE_SOLUTION)
+    assert cli(bench, "mutate", "tiny-sum", "--limit", "1") == 0
+    out = capsys.readouterr().out
+    assert "\nmutants   1 of 2 to run (--limit 1)\n" in out
+    assert "\n1 mutant: 1 killed, 0 survived (mutation score 100.0%)\n" in out
+
+
+def test_mutate_a_solution_with_nothing_to_mutate(
+    bench: Layout, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli(bench, "mutate", "tiny-sum") == 0
+    out = capsys.readouterr().out
+    assert (
+        "\nmutants   none: the solution adds no source line that can be mutated\n"
+        "0 mutants: 0 killed, 0 survived\n"
+    ) in out
+
+
+def test_mutate_stops_when_the_solution_fails(
+    bench: Layout, task: Task, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shutil.copy(task.candidates_dir / "first-arg-only.patch", task.solution_patch)
+    assert cli(bench, "mutate", "tiny-sum") == 2
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error: the reference solution does not pass the verifier")
+    assert captured.out.splitlines() == ["mutate    tiny-sum  backend=local", "mutants   1 to run"]
 
 
 def test_doctor(bench: Layout, capsys: pytest.CaptureFixture[str]) -> None:

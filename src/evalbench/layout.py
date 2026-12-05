@@ -36,6 +36,10 @@ class Layout:
         return self.state_dir / "validate"
 
     @property
+    def mutate_dir(self) -> Path:
+        return self.state_dir / "mutate"
+
+    @property
     def report_dir(self) -> Path:
         return self.state_dir / "report"
 
