@@ -7,8 +7,8 @@ Status of each phase. Update after every phase so work can resume after an inter
 | 1. Plan | done | `PLAN.md`, `DECISIONS.md` |
 | 2. Harness + `py-facturas-iva` | done | harness, unit tests, ruff and mypy clean, task valid |
 | 3. Remaining tasks | done | all six tasks valid, one commit per task |
-| 4. Docs and DEMO with real output | in progress | repository tests for the task mix, Docker check, CI, then docs |
-| 5. Self-review | pending | |
+| 4. Docs and DEMO with real output | done | every README and DEMO command run in a fresh clone; outputs pasted from that run |
+| 5. Self-review | in progress | |
 | 6. Fresh-copy acceptance | pending | |
 
 ## Tasks
@@ -26,6 +26,7 @@ Status of each phase. Update after every phase so work can resume after an inter
 
 - WSL 2, Ubuntu, Python 3.14, Node 22.23.5, Go 1.26.11, git 2.53, GNU make 4.4.
 - Python 3.11 compatibility is checked in a `python:3.11-slim` container and in CI.
+- All six tasks also validate with `--backend docker`.
 
 ## Resume notes
 
