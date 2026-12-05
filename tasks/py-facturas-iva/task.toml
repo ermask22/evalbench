@@ -11,5 +11,5 @@ python = ">=3.11"
 pytest = ">=8"
 
 [[fixtures]]
-path = "starter/data/FAC-2024-0042.json"
-sha256 = "47b5545c077ee3dc12f7491bff3095cd6164197d34bf238ab8d0cc1115232dcc"
+path = "starter/data/INV-2024-0042.json"
+sha256 = "346e15d331fc3da023299f9544367bae5236c646c6663352c0917da5ddf305a2"

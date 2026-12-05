@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from reservas.models import Booking, BookingError, Court, Event, Member
-from reservas.slots import Slot, parse_time
+from bookings.models import Booking, BookingError, Court, Event, Member
+from bookings.slots import Slot, parse_time
 
 OPENING = parse_time("08:00")
 CLOSING = parse_time("22:00")

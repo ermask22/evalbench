@@ -1,4 +1,4 @@
-"""Front-desk command line: ``python -m reservas [--state FILE] COMMAND ...``."""
+"""Front-desk command line: ``python -m bookings [--state FILE] COMMAND ...``."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from reservas.models import BookingError
-from reservas.service import BookingService
-from reservas.slots import format_time
-from reservas.store import load_state, save_state
+from bookings.models import BookingError
+from bookings.service import BookingService
+from bookings.slots import format_time
+from bookings.store import load_state, save_state
 
 
 def print_agenda(service: BookingService, day: str) -> None:
@@ -22,8 +22,8 @@ def print_agenda(service: BookingService, day: str) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="reservas", description=__doc__)
-    parser.add_argument("--state", type=Path, default=Path("data/centro.json"))
+    parser = argparse.ArgumentParser(prog="bookings", description=__doc__)
+    parser.add_argument("--state", type=Path, default=Path("data/centre.json"))
     commands = parser.add_subparsers(dest="command", required=True)
     agenda = commands.add_parser("agenda", help="bookings of one day")
     agenda.add_argument("day")

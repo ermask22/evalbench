@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from facturas.invoice import InvoiceTotals, line_amount
-from facturas.models import Invoice
-from facturas.money import format_eur
-from facturas.tax import rate_label
+from invoicing.invoice import InvoiceTotals, line_amount
+from invoicing.models import Invoice
+from invoicing.money import format_eur
+from invoicing.tax import rate_label
 
 WIDTH = 68
 

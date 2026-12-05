@@ -1,10 +1,10 @@
-# facturas
+# invoicing
 
 Computes invoice totals and the VAT breakdown for the pottery workshop's billing, and
 prints invoices as plain text for the accounts team.
 
 ```
-PYTHONPATH=src python -m facturas data/FAC-2024-0042.json
+PYTHONPATH=src python -m invoicing data/INV-2024-0042.json
 python -m pytest
 ```
 

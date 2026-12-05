@@ -1,7 +1,7 @@
 """Invoice totals and VAT breakdowns."""
 
-from facturas.invoice import InvoiceTotals, RateBreakdown, compute_totals, line_amount
-from facturas.models import Invoice, InvoiceError, Line, load_invoice, parse_invoice
+from invoicing.invoice import InvoiceTotals, RateBreakdown, compute_totals, line_amount
+from invoicing.models import Invoice, InvoiceError, Line, load_invoice, parse_invoice
 
 __all__ = [
     "Invoice",

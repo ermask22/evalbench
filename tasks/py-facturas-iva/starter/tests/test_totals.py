@@ -1,15 +1,15 @@
-from facturas.invoice import compute_totals
-from facturas.models import parse_invoice
-from facturas.money import format_eur
+from invoicing.invoice import compute_totals
+from invoicing.models import parse_invoice
+from invoicing.money import format_eur
 
 
 def make_invoice(*lines: tuple[int, str, str]) -> dict[str, object]:
     return {
-        "number": "FAC-T",
+        "number": "INV-T",
         "issue_date": "2024-02-01",
-        "customer": "Cliente de prueba",
+        "customer": "Test Customer",
         "lines": [
-            {"description": f"Artículo {i}", "quantity": q, "unit_price": p, "vat_category": c}
+            {"description": f"Item {i}", "quantity": q, "unit_price": p, "vat_category": c}
             for i, (q, p, c) in enumerate(lines, start=1)
         ],
     }

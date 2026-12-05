@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from facturas.models import Invoice, Line
-from facturas.money import round_cents
-from facturas.tax import VAT_RATES
+from invoicing.models import Invoice, Line
+from invoicing.money import round_cents
+from invoicing.tax import VAT_RATES
 
 
 @dataclass(frozen=True)

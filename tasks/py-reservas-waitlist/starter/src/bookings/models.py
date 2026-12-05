@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from reservas.slots import Slot
+from bookings.slots import Slot
 
 
 @dataclass(frozen=True)

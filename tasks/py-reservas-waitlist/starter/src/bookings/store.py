@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from reservas.models import Booking, Court, Member
-from reservas.service import BookingService
-from reservas.slots import Slot, format_time
+from bookings.models import Booking, Court, Member
+from bookings.service import BookingService
+from bookings.slots import Slot, format_time
 
 
 def load_state(path: Path) -> BookingService:

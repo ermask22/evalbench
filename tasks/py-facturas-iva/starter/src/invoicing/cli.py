@@ -1,4 +1,4 @@
-"""``python -m facturas INVOICE.json`` prints an invoice with its VAT breakdown."""
+"""``python -m invoicing INVOICE.json`` prints an invoice with its VAT breakdown."""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from facturas.invoice import compute_totals
-from facturas.models import InvoiceError, load_invoice
-from facturas.render import render_invoice
+from invoicing.invoice import compute_totals
+from invoicing.models import InvoiceError, load_invoice
+from invoicing.render import render_invoice
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="facturas", description=__doc__)
+    parser = argparse.ArgumentParser(prog="invoicing", description=__doc__)
     parser.add_argument("invoice", type=Path, help="invoice JSON file")
     args = parser.parse_args(argv)
     try:

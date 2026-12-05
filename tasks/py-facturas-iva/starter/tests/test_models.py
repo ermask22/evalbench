@@ -1,17 +1,17 @@
 import pytest
 
-from facturas.models import InvoiceError, parse_invoice
+from invoicing.models import InvoiceError, parse_invoice
 
 
 def invoice_with(**line_fields: object) -> dict[str, object]:
-    line = {"description": "Taza", "quantity": 1, "unit_price": "4.15", "vat_category": "standard"}
+    line = {"description": "Mug", "quantity": 1, "unit_price": "4.15", "vat_category": "standard"}
     line.update(line_fields)
-    return {"number": "FAC-1", "issue_date": "2024-01-02", "customer": "Cliente", "lines": [line]}
+    return {"number": "INV-1", "issue_date": "2024-01-02", "customer": "Test Customer", "lines": [line]}
 
 
 def test_parses_a_valid_invoice() -> None:
     invoice = parse_invoice(invoice_with(discount_pct="10"))
-    assert invoice.number == "FAC-1"
+    assert invoice.number == "INV-1"
     assert len(invoice.lines) == 1
     assert invoice.lines[0].vat_category == "standard"
 

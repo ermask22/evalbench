@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from facturas.tax import VAT_RATES
+from invoicing.tax import VAT_RATES
 
 
 class InvoiceError(ValueError):
