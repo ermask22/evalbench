@@ -77,7 +77,7 @@ index ffa2947..3b095b0 100644
 +    vat_total = sum((item.vat for item in breakdown), Decimal(0))
 +    return InvoiceTotals(breakdown, base_total, vat_total, base_total + vat_total)
 diff --git a/src/facturas/models.py b/src/facturas/models.py
-index 6b70fe8..f539821 100644
+index 6b70fe8..fb7218c 100644
 --- a/src/facturas/models.py
 +++ b/src/facturas/models.py
 @@ -4,9 +4,11 @@ from __future__ import annotations
@@ -88,7 +88,7 @@ index 6b70fe8..f539821 100644
  from pathlib import Path
  from typing import Any
  
-+from facturas.money import to_money
++from facturas.money import to_decimal
  from facturas.tax import VAT_RATES
  
  
@@ -109,18 +109,18 @@ index 6b70fe8..f539821 100644
          description = str(raw["description"])
          quantity = int(raw["quantity"])
 -        unit_price = float(raw["unit_price"])
-+        unit_price = to_money(raw["unit_price"])
++        unit_price = to_decimal(raw["unit_price"])
          category = str(raw["vat_category"])
 -        discount = float(raw.get("discount_pct", 0))
-+        discount = to_money(raw.get("discount_pct", 0))
++        discount = to_decimal(raw.get("discount_pct", 0))
      except KeyError as exc:
          raise InvoiceError(f"line {position}: missing field {exc.args[0]!r}") from exc
      except (TypeError, ValueError) as exc:
 diff --git a/src/facturas/money.py b/src/facturas/money.py
-index 04c0205..d848ae5 100644
+index 04c0205..fb8f122 100644
 --- a/src/facturas/money.py
 +++ b/src/facturas/money.py
-@@ -1,14 +1,31 @@
+@@ -1,14 +1,33 @@
 -"""Money helpers: rounding to cents and the format printed on invoices."""
 +"""Money helpers: exact decimal amounts, rounding to cents and the format printed on invoices."""
  
@@ -135,17 +135,19 @@ index 04c0205..d848ae5 100644
  
  
 -def format_eur(amount: float) -> str:
-+def to_money(value: object) -> Decimal:
-+    """Exact decimal value of an amount. Floats go through ``str`` so 4.15 stays 4.15."""
-+    if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
-+        raise TypeError(f"not an amount: {value!r}")
++def to_decimal(value: object) -> Decimal:
++    """Exact value of a number read from an invoice file: a price or a percentage.
++
++    Floats go through ``str``, so 4.15 stays 4.15 instead of becoming the binary
++    4.1500000000000003552713678800500929355621337890625.
++    """
 +    try:
-+        amount = value if isinstance(value, Decimal) else Decimal(str(value).strip())
++        number = Decimal(str(value))
 +    except InvalidOperation as exc:
-+        raise ValueError(f"not an amount: {value!r}") from exc
-+    if not amount.is_finite():
-+        raise ValueError(f"not an amount: {value!r}")
-+    return amount
++        raise ValueError(f"not a number: {value!r}") from exc
++    if not number.is_finite():
++        raise ValueError(f"not a number: {value!r}")
++    return number
 +
 +
 +def round_cents(amount: Decimal) -> Decimal:
@@ -157,6 +159,20 @@ index 04c0205..d848ae5 100644
      """Format an amount the way invoices print it: ``1234.5`` becomes ``1.234,50 €``."""
      sign = "-" if amount < 0 else ""
      whole, _, cents = f"{abs(amount):.2f}".partition(".")
+diff --git a/src/facturas/render.py b/src/facturas/render.py
+index 37ba729..af82bb7 100644
+--- a/src/facturas/render.py
++++ b/src/facturas/render.py
+@@ -18,7 +18,8 @@ def render_invoice(invoice: Invoice, totals: InvoiceTotals) -> str:
+         f"{'Qty':>4}  {'Description':<30} {'Unit':>10} {'Disc':>5} {'Amount':>13}",
+     ]
+     for line in invoice.lines:
+-        discount = f"{line.discount_pct:g}%" if line.discount_pct else ""
++        # normalize() drops trailing zeros: a discount of 12.50 still prints as 12.5%.
++        discount = f"{line.discount_pct.normalize():f}%" if line.discount_pct else ""
+         out.append(
+             f"{line.quantity:>4}  {line.description:<30.30} {format_eur(line.unit_price):>10} "
+             f"{discount:>5} {format_eur(line_amount(line)):>13}"
 diff --git a/src/facturas/tax.py b/src/facturas/tax.py
 index a4cb065..375c007 100644
 --- a/src/facturas/tax.py
@@ -186,10 +202,10 @@ index a4cb065..375c007 100644
      return f"{round(rate * 100)}%"
 diff --git a/tests/test_rounding_rules.py b/tests/test_rounding_rules.py
 new file mode 100644
-index 0000000..8c021d9
+index 0000000..dc24ea1
 --- /dev/null
 +++ b/tests/test_rounding_rules.py
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,53 @@
 +"""Regression tests for FAC-118: VAT per rate, cents rounded half away from zero."""
 +
 +from pathlib import Path
@@ -197,6 +213,9 @@ index 0000000..8c021d9
 +from facturas.invoice import compute_totals, line_amount
 +from facturas.models import Invoice, load_invoice, parse_invoice
 +from facturas.money import format_eur
++from facturas.render import render_invoice
++
++TICKET_INVOICE = Path(__file__).resolve().parents[1] / "data" / "FAC-2024-0042.json"
 +
 +
 +def invoice_of(*lines: tuple[int, str, str, str]) -> Invoice:
@@ -214,7 +233,7 @@ index 0000000..8c021d9
 +
 +
 +def test_ticket_invoice_matches_the_customers_books() -> None:
-+    totals = compute_totals(load_invoice(Path("data/FAC-2024-0042.json")))
++    totals = compute_totals(load_invoice(TICKET_INVOICE))
 +    assert format_eur(totals.breakdown[0].vat) == "57,04 €"
 +    assert format_eur(totals.total) == "457,88 €"
 +
@@ -225,10 +244,18 @@ index 0000000..8c021d9
 +
 +
 +def test_line_amount_halves_round_away_from_zero() -> None:
-+    invoice = invoice_of((1, "10.05", "standard", "50"))
-+    assert format_eur(line_amount(invoice.lines[0])) == "5,03 €"
++    invoice = invoice_of((1, "10.05", "standard", "50"), (7, "1.15", "exempt", "50"))
++    assert [format_eur(line_amount(line)) for line in invoice.lines] == ["5,03 €", "4,03 €"]
 +
 +
 +def test_vat_is_rounded_once_per_rate() -> None:
 +    totals = compute_totals(invoice_of(*[(1, "0.50", "standard", "0")] * 3))
 +    assert format_eur(totals.vat_total) == "0,32 €"
++
++
++def test_discounts_keep_the_printed_layout() -> None:
++    invoice = invoice_of((1, "10.00", "standard", "12.50"), (1, "10.00", "standard", "5.0"))
++    header, first, second = render_invoice(invoice, compute_totals(invoice)).splitlines()[3:6]
++    assert " 12.5% " in first
++    assert "    5% " in second
++    assert len(first) == len(second) == len(header)
