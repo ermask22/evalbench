@@ -1,0 +1,21 @@
+     STATION  READINGS    HIGH     AT    LOW     AT   RANGE
+   ALGECIRAS        25  105 cm  21:00  35 cm  02:00   70 cm
+     ALMERIA        25   47 cm  09:00  23 cm  03:00   24 cm
+      AVILES        25  390 cm  17:00  91 cm  11:00  299 cm
+   BARCELONA        25   37 cm  10:00  19 cm  04:00   18 cm
+      BILBAO        25  400 cm  04:00  81 cm  10:00  319 cm
+      BURELA        25  374 cm  05:00  85 cm  11:00  289 cm
+       CADIZ        25  285 cm  07:00  85 cm  13:00  200 cm
+   CARTAGENA        25   38 cm  10:00  22 cm  03:00   16 cm
+      CORUNA        25  365 cm  05:00  86 cm  00:00  279 cm
+      FERROL        25  355 cm  05:00  86 cm  11:00  269 cm
+       GIJON        25  400 cm  17:00  90 cm  23:00  310 cm
+      HUELVA        25  295 cm  19:00  85 cm  13:00  210 cm
+      MALAGA        25   65 cm  09:00  15 cm  03:00   50 cm
+       MARIN        25  337 cm  18:00  82 cm  00:00  255 cm
+     PASAJES        25  380 cm  04:00  80 cm  10:00  300 cm
+   SANTANDER        25  414 cm  04:00  86 cm  23:00  328 cm
+      TARIFA        25  135 cm  08:00  45 cm  02:00   90 cm
+    VALENCIA        25   39 cm  10:00  25 cm  04:00   14 cm
+        VIGO        25  330 cm  18:00  80 cm  00:00  250 cm
+  VILAGARCIA        25  344 cm  05:00  85 cm  00:00  259 cm

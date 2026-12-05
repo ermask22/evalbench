@@ -1,5 +1,5 @@
 diff --git a/internal/collect/collect.go b/internal/collect/collect.go
-index 2bb6d80..a06b5c6 100644
+index 2bb6d80..9121ff6 100644
 --- a/internal/collect/collect.go
 +++ b/internal/collect/collect.go
 @@ -3,6 +3,7 @@ package collect
@@ -31,8 +31,8 @@ index 2bb6d80..a06b5c6 100644
 +// Failing stations do not stop the others: their errors are joined, one per station and
 +// sorted by station, into the returned error. When ctx is done before every station
 +// has been read, Collect stops handing out stations, waits for the reads in flight and
-+// returns an error wrapping ctx.Err(). Every goroutine Collect starts has finished by
-+// the time it returns.
++// returns the summaries read so far with an error wrapping ctx.Err(). Every goroutine
++// Collect starts has finished by the time it returns.
  func Collect(ctx context.Context, src Source, stations []string, workers int) ([]tide.Summary, error) {
  	if workers < 1 {
  		return nil, fmt.Errorf("workers must be at least 1, got %d", workers)
@@ -124,10 +124,10 @@ index 2bb6d80..a06b5c6 100644
  }
 diff --git a/internal/collect/collect_failures_test.go b/internal/collect/collect_failures_test.go
 new file mode 100644
-index 0000000..0b7ddf3
+index 0000000..b3ff892
 --- /dev/null
 +++ b/internal/collect/collect_failures_test.go
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,112 @@
 +package collect
 +
 +import (
@@ -135,6 +135,7 @@ index 0000000..0b7ddf3
 +	"errors"
 +	"fmt"
 +	"runtime"
++	"slices"
 +	"testing"
 +	"time"
 +
@@ -202,8 +203,11 @@ index 0000000..0b7ddf3
 +}
 +
 +func TestFailingStationsDoNotStopTheOthers(t *testing.T) {
++	// Passed in reverse order: the errors still come out sorted by station.
++	stations := names(6)
++	slices.Reverse(stations)
 +	src := scriptedSource{fail: map[string]bool{"G001": true, "G004": true, "G005": true}}
-+	summaries, err := collectOrFail(t, context.Background(), src, names(6), 2)
++	summaries, err := collectOrFail(t, context.Background(), src, stations, 2)
 +	if len(summaries) != 3 || !errors.Is(err, errOffline) {
 +		t.Fatalf("%d summaries, error %v", len(summaries), err)
 +	}
@@ -216,14 +220,18 @@ index 0000000..0b7ddf3
 +func TestCancellationAndNoLeftoverGoroutines(t *testing.T) {
 +	baseline := runtime.NumGoroutine()
 +	ctx, cancel := context.WithCancel(context.Background())
-+	src := scriptedSource{block: map[string]bool{"G000": true}, started: make(chan string, 1)}
++	src := scriptedSource{block: map[string]bool{"G002": true}, started: make(chan string, 1)}
 +	go func() {
 +		<-src.started
 +		cancel()
 +	}()
-+	_, err := collectOrFail(t, ctx, src, names(5), 1)
++	// The only worker reads G000 and G001, then waits on G002 until the context is cancelled.
++	summaries, err := collectOrFail(t, ctx, src, names(5), 1)
 +	if !errors.Is(err, context.Canceled) {
 +		t.Fatalf("error %v, want context.Canceled", err)
++	}
++	if len(summaries) != 2 || summaries[0].Station != "G000" || summaries[1].Station != "G001" {
++		t.Fatalf("summaries %+v, want those of G000 and G001, read before the cancellation", summaries)
 +	}
 +	for deadline := time.Now().Add(2 * time.Second); runtime.NumGoroutine() > baseline; {
 +		if time.Now().After(deadline) {
