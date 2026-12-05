@@ -209,17 +209,20 @@ def load_task(task_dir: Path) -> Task:
     return task
 
 
-def discover_tasks(tasks_dir: Path) -> list[Task]:
-    """Load every task under ``tasks_dir``. Every visible subdirectory must be a valid task."""
+def _task_folders(tasks_dir: Path) -> list[Path]:
+    """Every visible subdirectory of ``tasks_dir``; each one must be a task."""
     if not tasks_dir.is_dir():
         raise TaskSpecError(f"{tasks_dir} is not a directory")
-    folders = sorted(p for p in tasks_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
-    return [load_task(folder) for folder in folders]
+    return sorted(p for p in tasks_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
+
+
+def discover_tasks(tasks_dir: Path) -> list[Task]:
+    """Load every task under ``tasks_dir``. Every visible subdirectory must be a valid task."""
+    return [load_task(folder) for folder in _task_folders(tasks_dir)]
 
 
 def find_task(tasks_dir: Path, task_id: str) -> Task:
-    folder = tasks_dir / task_id
-    if not _ID_RE.match(task_id) or not folder.is_dir():
-        known = ", ".join(p.name for p in sorted(tasks_dir.iterdir()) if p.is_dir())
-        raise TaskSpecError(f"unknown task {task_id!r}; available: {known}")
-    return load_task(folder)
+    folders = {folder.name: folder for folder in _task_folders(tasks_dir)}
+    if task_id not in folders:
+        raise TaskSpecError(f"unknown task {task_id!r}; available: {', '.join(folders)}")
+    return load_task(folders[task_id])

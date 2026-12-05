@@ -88,14 +88,23 @@ def slug(text: str) -> str:
 
 
 def new_run_id(runs_dir: Path, task_id: str, label: str, now: datetime | None = None) -> str:
-    """A sortable, unique id: ``<UTC timestamp>-<task>-<label>``."""
+    """Reserve a sortable, unique id, ``<UTC timestamp>-<task>-<label>``, and its folder.
+
+    Creating the folder is what claims the id, so two runs started in the same second,
+    even from separate processes, never share a folder.
+    """
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     base = f"{stamp}-{task_id}-{slug(label)}"
+    runs_dir.mkdir(parents=True, exist_ok=True)
     candidate, counter = base, 2
-    while (runs_dir / candidate).exists():
-        candidate = f"{base}-{counter}"
-        counter += 1
-    return candidate
+    while True:
+        try:
+            (runs_dir / candidate).mkdir()
+        except FileExistsError:
+            candidate = f"{base}-{counter}"
+            counter += 1
+        else:
+            return candidate
 
 
 def save_record(runs_dir: Path, record: RunRecord) -> Path:

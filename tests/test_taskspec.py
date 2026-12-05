@@ -96,8 +96,11 @@ def test_discover_requires_every_folder_to_be_a_task(tmp_path: Path) -> None:
 
 def test_find_task_lists_known_tasks(tmp_path: Path) -> None:
     make_task(tmp_path, VALID.format(digest=DIGEST))
+    (tmp_path / ".cache").mkdir()
     assert find_task(tmp_path, "demo-task").id == "demo-task"
-    with pytest.raises(TaskSpecError, match="available: demo-task"):
+    with pytest.raises(TaskSpecError, match=r"available: demo-task$"):
         find_task(tmp_path, "nope")
+    with pytest.raises(TaskSpecError, match=r"unknown task '\.cache'"):
+        find_task(tmp_path, ".cache")
     with pytest.raises(TaskSpecError, match="unknown task"):
         find_task(tmp_path, "../demo-task")

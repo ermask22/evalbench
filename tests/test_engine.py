@@ -1,0 +1,85 @@
+"""One attempt end to end: fresh sandbox, patch, verifier, timeout, kept logs."""
+
+from __future__ import annotations
+
+import dataclasses
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from evalbench.backends import LocalBackend
+from evalbench.engine import run_naive_check, run_verifier
+from evalbench.layout import Layout
+from evalbench.process import TERM_GRACE_SECONDS
+from evalbench.scoring import Status
+from evalbench.taskspec import Task
+
+
+@pytest.fixture
+def private_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Sandboxes are created here, so a test can see whether any was left behind."""
+    directory = tmp_path / "sandboxes"
+    directory.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(directory))
+    return directory
+
+
+def test_a_hanging_verifier_is_stopped_and_scored_as_a_timeout(
+    bench: Layout, task: Task, tmp_path: Path, private_tmp: Path
+) -> None:
+    task.verifier_script.write_text(
+        "#!/usr/bin/env bash\necho started\nsleep 300 &\nsleep 300\n", encoding="utf-8"
+    )
+    impatient = dataclasses.replace(task, timeout=1)
+    attempt = run_verifier(impatient, LocalBackend(bench), task.solution_patch, tmp_path / "log")
+    assert attempt.verdict.status is Status.TIMEOUT
+    assert attempt.verdict.reason == "verifier did not finish before the timeout"
+    assert attempt.verdict.score == 0.0
+    # SIGTERM to the whole process group ends it at once; the grace period is not used up.
+    assert attempt.duration < impatient.timeout + TERM_GRACE_SECONDS
+    assert "started" in (tmp_path / "log" / "verifier.log").read_text(encoding="utf-8")
+    assert list(private_tmp.iterdir()) == []
+
+
+def test_logs_and_results_outlive_the_sandbox(
+    bench: Layout, task: Task, tmp_path: Path, private_tmp: Path
+) -> None:
+    log_dir = tmp_path / "log"
+    attempt = run_verifier(task, LocalBackend(bench), task.solution_patch, log_dir)
+    assert attempt.verdict.status is Status.PASS
+    assert sorted(path.name for path in log_dir.iterdir()) == [
+        "patch.log",
+        "results",
+        "verifier.log",
+    ]
+    assert (log_dir / "results" / "results.tap").read_text(encoding="utf-8").startswith("1..4")
+    assert list(private_tmp.iterdir()) == []
+
+
+def test_keep_leaves_the_sandbox_and_says_where(
+    bench: Layout, task: Task, tmp_path: Path, private_tmp: Path
+) -> None:
+    log_dir = tmp_path / "log"
+    run_verifier(task, LocalBackend(bench), None, log_dir, keep=True)
+    kept = Path((log_dir / "sandbox.txt").read_text(encoding="utf-8").strip())
+    assert kept.parent == private_tmp
+    assert (kept / "work" / "sum.sh").is_file()
+
+
+def test_every_attempt_starts_from_a_clean_log_directory(
+    bench: Layout, task: Task, tmp_path: Path
+) -> None:
+    log_dir = tmp_path / "log"
+    log_dir.mkdir()
+    (log_dir / "stale.txt").write_text("from an earlier run\n", encoding="utf-8")
+    run_verifier(task, LocalBackend(bench), None, log_dir)
+    assert not (log_dir / "stale.txt").exists()
+
+
+def test_naive_check_reports_its_exit(bench: Layout, task: Task, tmp_path: Path) -> None:
+    backend = LocalBackend(bench)
+    starter = run_naive_check(task, backend, None, tmp_path / "starter")
+    solved = run_naive_check(task, backend, task.solution_patch, tmp_path / "solved")
+    assert (starter.passed, starter.detail) == (False, "exit code 1")
+    assert (solved.passed, solved.detail) == (True, "exit code 0")

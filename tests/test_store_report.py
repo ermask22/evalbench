@@ -35,11 +35,14 @@ def record(
 
 
 def test_run_ids_sort_by_time_and_never_collide(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
     now = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
-    first = new_run_id(tmp_path, "task-a", "Float Sum.First!", now)
+    first = new_run_id(runs, "task-a", "Float Sum.First!", now)
     assert first == "20260102T030405Z-task-a-float-sum-first"
-    (tmp_path / first).mkdir()
-    assert new_run_id(tmp_path, "task-a", "Float Sum.First!", now) == f"{first}-2"
+    # The id is claimed by creating its folder, so the next caller gets another one.
+    assert (runs / first).is_dir()
+    assert new_run_id(runs, "task-a", "Float Sum.First!", now) == f"{first}-2"
+    assert new_run_id(runs, "task-a", "Float Sum.First!", now) == f"{first}-3"
 
 
 def test_slug() -> None:
