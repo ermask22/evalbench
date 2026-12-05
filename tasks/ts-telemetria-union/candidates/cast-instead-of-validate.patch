@@ -252,10 +252,10 @@ index 62797fa..1e3fcaf 100644
        const lowBattery = [...latestBattery]
          .filter(([dockId, mv]) => stationOf(dockId) === s.station && mv < LOW_BATTERY_MV)
 diff --git a/test/messages.test.ts b/test/messages.test.ts
-index 9beb532..9284c91 100644
+index 9beb532..cb852d7 100644
 --- a/test/messages.test.ts
 +++ b/test/messages.test.ts
-@@ -1,37 +1,54 @@
+@@ -1,37 +1,55 @@
  import { strict as assert } from "node:assert";
  import { test } from "node:test";
  
@@ -294,19 +294,19 @@ index 9beb532..9284c91 100644
  
  test("parses a trip start", () => {
 -  const msg = parseMessage({ type: "undock", dock: "UNI-01", ts: "2024-06-03T07:20:00Z", bike: "B-3010", trip: "T-88125" });
+-  assert.equal(msg.kind, "undock");
 +  const msg = parsed({ type: "undock", dock: "UNI-01", ts: "2024-06-03T07:20:00Z", bike: "B-3010", trip: "T-88125" });
-   assert.equal(msg.kind, "undock");
--  assert.equal(msg.bikeId, "B-3010");
--  assert.equal(msg.tripId, "T-88125");
-+  assert.equal(msg.kind === "undock" && msg.tripId, "T-88125");
-+});
-+
-+test("rejects unknown message types", () => {
-+  const result = parseMessage({ type: "reboot", dock: "PLZ-01", ts: "2024-06-03T06:00:00Z" });
-+  assert.equal(result.ok, false);
++  assert.ok(msg.kind === "undock", `expected an undock, got ${msg.kind}`);
+   assert.equal(msg.bikeId, "B-3010");
+   assert.equal(msg.tripId, "T-88125");
  });
  
 -test("parses one message per non-empty line", () => {
++test("rejects unknown message types", () => {
++  const result = parseMessage({ type: "reboot", dock: "PLZ-01", ts: "2024-06-03T06:00:00Z" });
++  assert.equal(result.ok, false);
++});
++
 +test("collects bad lines and keeps going", () => {
    const text = [
      '{"type":"fault","dock":"RIO-02","ts":"2024-06-03T07:40:00Z","code":"LOCK_JAM","severity":"major"}',

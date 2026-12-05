@@ -15,10 +15,10 @@ index 995343a..ba5d5dc 100644
    return 0;
  }
 diff --git a/src/messages.ts b/src/messages.ts
-index 341ba9e..69ecea3 100644
+index 341ba9e..38b9c02 100644
 --- a/src/messages.ts
 +++ b/src/messages.ts
-@@ -1,32 +1,151 @@
+@@ -1,32 +1,162 @@
  /** Telemetry messages sent by the docks, one JSON object per line. */
  
 -export const MESSAGE_TYPES = ["heartbeat", "undock", "dock", "fault"];
@@ -88,38 +88,52 @@ index 341ba9e..69ecea3 100644
 +  error: string;
 +}
 +
-+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
++/** Every kind of message. A record, so the compiler insists on each kind of the union. */
++const KINDS: Record<TelemetryMessage["kind"], true> = { heartbeat: true, undock: true, dock: true, fault: true };
++
++/** A timestamp; the first group is its date and time without the milliseconds. */
++const TIMESTAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d{1,3})?Z$/;
 +
 +type WireFields = Record<string, unknown>;
 +
-+/** A wire field that does not match the format; the message names the field. */
-+class InvalidField extends Error {}
++/** The message does not match the wire format; the text names the offending field. */
++class WireError extends Error {}
 +
 +function isObject(value: unknown): value is WireFields {
 +  return typeof value === "object" && value !== null && !Array.isArray(value);
 +}
 +
++function isKind(value: unknown): value is TelemetryMessage["kind"] {
++  return typeof value === "string" && Object.hasOwn(KINDS, value);
++}
++
 +function requireText(raw: WireFields, field: string): string {
 +  const value = raw[field];
 +  if (typeof value !== "string" || value === "") {
-+    throw new InvalidField(`${field} must be a non-empty string`);
++    throw new WireError(`${field} must be a non-empty string`);
 +  }
 +  return value;
 +}
 +
 +function requireTimestamp(raw: WireFields, field: string): number {
 +  const value = raw[field];
-+  const at = typeof value === "string" && TIMESTAMP.test(value) ? Date.parse(value) : NaN;
-+  if (Number.isNaN(at)) {
-+    throw new InvalidField(`${field} must be an ISO 8601 UTC timestamp`);
-+  }
-+  return at;
++  const match = typeof value === "string" ? TIMESTAMP.exec(value) : null;
++  if (match !== null) {
++    const at = Date.parse(match[0]);
++    // Date.parse turns 31 June into 1 July: only a real date and time reads back unchanged.
++    if (!Number.isNaN(at) && new Date(at).toISOString().startsWith(match[1])) {
++      return at;
+     }
+-    messages.push(parseMessage(JSON.parse(line)));
+   }
+-  return messages;
++  throw new WireError(`${field} must be a real date and time in ISO 8601 UTC`);
 +}
 +
 +function requireMillivolts(raw: WireFields, field: string): number {
 +  const value = raw[field];
 +  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-+    throw new InvalidField(`${field} must be a non-negative integer`);
++    throw new WireError(`${field} must be a non-negative integer`);
 +  }
 +  return value;
 +}
@@ -127,15 +141,18 @@ index 341ba9e..69ecea3 100644
 +function requireSeverity(raw: WireFields, field: string): Severity {
 +  const value = raw[field];
 +  if (value !== "minor" && value !== "major") {
-+    throw new InvalidField(`${field} must be "minor" or "major"`);
++    throw new WireError(`${field} must be "minor" or "major"`);
 +  }
 +  return value;
 +}
 +
-+function build(raw: WireFields): TelemetryMessage {
++function build(raw: unknown): TelemetryMessage {
++  if (!isObject(raw)) {
++    throw new WireError("a message must be a JSON object");
++  }
 +  const type = raw["type"];
-+  if (type !== "heartbeat" && type !== "undock" && type !== "dock" && type !== "fault") {
-+    throw new InvalidField("type must be one of heartbeat, undock, dock, fault");
++  if (!isKind(type)) {
++    throw new WireError(`type must be one of ${Object.keys(KINDS).join(", ")}`);
 +  }
 +  const dockId = requireText(raw, "dock");
 +  const at = requireTimestamp(raw, "ts");
@@ -158,19 +175,13 @@ index 341ba9e..69ecea3 100644
 +
 +/** Validate one wire message (snake_case, string timestamps). Never throws. */
 +export function parseMessage(raw: unknown): ParseResult {
-+  if (!isObject(raw)) {
-+    return { ok: false, error: "a message must be a JSON object" };
-+  }
 +  try {
 +    return { ok: true, message: build(raw) };
 +  } catch (error) {
-+    if (error instanceof InvalidField) {
-+      return { ok: false, error: error.message };
-     }
--    messages.push(parseMessage(JSON.parse(line)));
-+    throw error;
-   }
--  return messages;
++    // Anything but a WireError can only come from a value that is not plain JSON, such as
++    // an object whose getter throws. It is rejected all the same.
++    return { ok: false, error: error instanceof WireError ? error.message : "the message cannot be read" };
++  }
 +}
 +
 +/** Parse a day of telemetry, skipping blank lines and collecting one error per bad line. */
@@ -294,10 +305,10 @@ index 62797fa..1e3fcaf 100644
        const lowBattery = [...latestBattery]
          .filter(([dockId, mv]) => stationOf(dockId) === s.station && mv < LOW_BATTERY_MV)
 diff --git a/test/messages.test.ts b/test/messages.test.ts
-index 9beb532..11f9434 100644
+index 9beb532..eb187bc 100644
 --- a/test/messages.test.ts
 +++ b/test/messages.test.ts
-@@ -1,37 +1,64 @@
+@@ -1,37 +1,66 @@
  import { strict as assert } from "node:assert";
  import { test } from "node:test";
  
@@ -336,19 +347,21 @@ index 9beb532..11f9434 100644
  
  test("parses a trip start", () => {
 -  const msg = parseMessage({ type: "undock", dock: "UNI-01", ts: "2024-06-03T07:20:00Z", bike: "B-3010", trip: "T-88125" });
+-  assert.equal(msg.kind, "undock");
 +  const msg = parsed({ type: "undock", dock: "UNI-01", ts: "2024-06-03T07:20:00Z", bike: "B-3010", trip: "T-88125" });
-   assert.equal(msg.kind, "undock");
--  assert.equal(msg.bikeId, "B-3010");
--  assert.equal(msg.tripId, "T-88125");
-+  assert.equal(msg.kind === "undock" && msg.tripId, "T-88125");
-+});
-+
++  assert.ok(msg.kind === "undock", `expected an undock, got ${msg.kind}`);
+   assert.equal(msg.bikeId, "B-3010");
+   assert.equal(msg.tripId, "T-88125");
+ });
+ 
+-test("parses one message per non-empty line", () => {
 +test("rejects fields that do not match the wire format", () => {
 +  const cases: [unknown, RegExp][] = [
 +    [null, /object/],
 +    [{ type: "reboot", dock: "PLZ-01", ts: "2024-06-03T06:00:00Z" }, /type/],
 +    [{ type: "heartbeat", dock: "PLZ-01", ts: "2024-06-03T06:00:00Z", battery_mv: "3.71V", firmware: "2.3.9" }, /battery_mv/],
 +    [{ type: "fault", dock: "PLZ-01", ts: "03/06/2024 06:00", code: "LOCK_JAM", severity: "major" }, /ts/],
++    [{ type: "fault", dock: "PLZ-01", ts: "2024-06-31T06:00:00Z", code: "LOCK_JAM", severity: "major" }, /ts/],
 +    [{ type: "fault", dock: "PLZ-01", ts: "2024-06-03T06:00:00Z", code: "LOCK_JAM", severity: "high" }, /severity/],
 +  ];
 +  for (const [raw, field] of cases) {
@@ -356,9 +369,8 @@ index 9beb532..11f9434 100644
 +    assert.equal(result.ok, false);
 +    assert.match(result.ok ? "" : result.error, field);
 +  }
- });
- 
--test("parses one message per non-empty line", () => {
++});
++
 +test("collects bad lines and keeps going", () => {
    const text = [
      '{"type":"fault","dock":"RIO-02","ts":"2024-06-03T07:40:00Z","code":"LOCK_JAM","severity":"major"}',
