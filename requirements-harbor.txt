@@ -1,0 +1,3 @@
+# The Harbor CLI that make harbor-check installs into .evalbench/harbor/venv, pinned to
+# the release whose task format evalbench export-harbor writes (task schema 1.4).
+harbor==0.28.0
