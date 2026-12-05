@@ -148,9 +148,12 @@ Choices made while building evalbench, with the reason for each. Newest last.
     runner (patching its reporting from the package, for example) could fake a pass. The
     harness guards against accidents, leaks and environment drift, not against a
     deliberately adversarial patch, so patches from untrusted agents still deserve a
-    read. Cheap guards are in place: Python verifiers start with `python -P`, so no file
-    in the project folder can stand in for pytest, and hidden files are copied in only
-    after a project's own build has run.
+    read. Cheap guards are in place. Python verifiers run pytest with `python -P`, no
+    `PYTHONPATH` and plugin autoloading off, and a `conftest.py` of their own appends the
+    project's `src` to the end of `sys.path`, after the standard library and
+    site-packages, so no file in the project can stand in for pytest, one of its plugins
+    or a standard module. Hidden files are copied in only after a project's own build has
+    run.
 
 30. **The release checks never run as root.** Root owns every file it creates as uid 0
     and ignores the umask when it unpacks, so a release script that never sets owners

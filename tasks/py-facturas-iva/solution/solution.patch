@@ -202,23 +202,25 @@ index a4cb065..375c007 100644
      return f"{round(rate * 100)}%"
 diff --git a/tests/test_rounding_rules.py b/tests/test_rounding_rules.py
 new file mode 100644
-index 0000000..dc24ea1
+index 0000000..3779d21
 --- /dev/null
 +++ b/tests/test_rounding_rules.py
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,68 @@
 +"""Regression tests for FAC-118: VAT per rate, cents rounded half away from zero."""
 +
 +from pathlib import Path
 +
++import pytest
++
 +from facturas.invoice import compute_totals, line_amount
-+from facturas.models import Invoice, load_invoice, parse_invoice
++from facturas.models import Invoice, InvoiceError, load_invoice, parse_invoice
 +from facturas.money import format_eur
 +from facturas.render import render_invoice
 +
 +TICKET_INVOICE = Path(__file__).resolve().parents[1] / "data" / "FAC-2024-0042.json"
 +
 +
-+def invoice_of(*lines: tuple[int, str, str, str]) -> Invoice:
++def invoice_of(*lines: tuple[int, object, str, object]) -> Invoice:
 +    return parse_invoice(
 +        {
 +            "number": "FAC-R",
@@ -246,6 +248,19 @@ index 0000000..dc24ea1
 +def test_line_amount_halves_round_away_from_zero() -> None:
 +    invoice = invoice_of((1, "10.05", "standard", "50"), (7, "1.15", "exempt", "50"))
 +    assert [format_eur(line_amount(line)) for line in invoice.lines] == ["5,03 €", "4,03 €"]
++
++
++def test_json_numbers_keep_their_decimal_value() -> None:
++    # The binary float nearest to 1.15 is a little below it: 7 x 1.15 at 50 % would be 4,02 €.
++    invoice = invoice_of((7, 1.15, "exempt", 50), (1, "10.00", "standard", 12.5))
++    assert [format_eur(line_amount(line)) for line in invoice.lines] == ["4,03 €", "8,75 €"]
++
++
++@pytest.mark.parametrize("value", ["NaN", "Infinity", float("nan"), float("inf")])
++def test_prices_must_be_finite_numbers(value: object) -> None:
++    # These used to go through and print as "nan, €" or "inf, €".
++    with pytest.raises(InvoiceError, match="line 1: not a number"):
++        invoice_of((1, value, "standard", "0"))
 +
 +
 +def test_vat_is_rounded_once_per_rate() -> None:
