@@ -25,8 +25,9 @@ evalbench = ["py.typed"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# Task folders are independent projects with their own toolchains and verifiers.
-extend-exclude = ["tasks", "tests/fixtures"]
+# Task folders are independent projects with their own toolchains and verifiers. Run
+# records are listed too: a copy without .git (a zip download) has no .gitignore to apply.
+extend-exclude = ["tasks", "tests/fixtures", ".evalbench"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PTH", "RET", "PT"]
