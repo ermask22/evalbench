@@ -29,7 +29,9 @@ class Slot:
 
     @classmethod
     def parse(cls, day: str, start: str, end: str) -> Slot:
-        date.fromisoformat(day)
+        # Days are compared as text, so only one spelling of each day may get in.
+        if date.fromisoformat(day).isoformat() != day:
+            raise ValueError(f"invalid day {day!r}, expected YYYY-MM-DD")
         slot = cls(day, parse_time(start), parse_time(end))
         if slot.end <= slot.start:
             raise ValueError("a slot must end after it starts")

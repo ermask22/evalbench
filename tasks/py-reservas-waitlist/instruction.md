@@ -38,8 +38,8 @@ freed court automatically.
 4. **Persistence.** `save_state` and `load_state` keep the waitlist (order and ids) and
    the next entry number. State files written before this change still load.
 5. **Command line.** `reservas wait MEMBER KIND DAY START END` joins the waitlist and
-   prints the entry id. `reservas waitlist [DAY]` lists the entries. `reservas cancel`
-   also prints one line per promotion.
+   prints the entry id. `reservas waitlist [DAY]` lists the entries, one per line with
+   its id. `reservas cancel` also prints one line per promotion.
 
 ## Example
 
