@@ -19,6 +19,7 @@ _PROBES: Mapping[str, tuple[str, ...]] = {
     "git": ("git", "--version"),
     "go": ("go", "version"),
     "node": ("node", "--version"),
+    "npm": ("npm", "--version"),
     "tar": ("tar", "--version"),
     "tsc": ("tsc", "--version"),
 }

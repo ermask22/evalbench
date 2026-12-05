@@ -8,4 +8,5 @@ tags = ["strict-mode", "discriminated-union", "runtime-validation", "refactor"]
 
 [requires]
 node = ">=22"
+npm = ">=10"
 tsc = "==5.9.3"

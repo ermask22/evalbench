@@ -8,6 +8,7 @@ tags = ["csv", "parsing", "locale", "money"]
 
 [requires]
 node = ">=22"
+npm = ">=10"
 tsc = "==5.9.3"
 
 [[fixtures]]

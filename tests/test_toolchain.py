@@ -18,6 +18,7 @@ from tests.helpers import write
         ("Version 5.9.3", (5, 9, 3)),
         ("pytest 9.2.0", (9, 2, 0)),
         ("tar (GNU tar) 1.35", (1, 35)),
+        ("10.9.4", (10, 9, 4)),
     ],
 )
 def test_parse_version(text: str, version: tuple[int, ...]) -> None:
@@ -54,9 +55,11 @@ def test_invalid_specs(spec: str) -> None:
 
 def test_prober_reads_versions_from_path(tmp_path: Path) -> None:
     write(tmp_path / "node", "#!/bin/sh\necho v22.4.1\n", executable=True)
+    write(tmp_path / "npm", "#!/bin/sh\necho 10.9.4\n", executable=True)
     write(tmp_path / "go", "#!/bin/sh\nexit 1\n", executable=True)
     prober = ToolProber({"PATH": f"{tmp_path}:/usr/bin:/bin"}, sys.executable)
     assert prober.version("node") == "22.4.1"
+    assert prober.version("npm") == "10.9.4"
     assert prober.version("go") is None
     assert prober.version("tsc") is None
     statuses = {status.tool: status for status in prober.check({"node": ">=22", "go": ">=1.22"})}
