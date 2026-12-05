@@ -1,5 +1,5 @@
 {
-  "name": "telemetria-anclajes",
+  "name": "dock-telemetry",
   "version": "1.6.0",
   "private": true,
   "description": "Daily telemetry report for the bike-share docks.",

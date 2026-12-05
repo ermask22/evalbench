@@ -4,7 +4,7 @@ import { formatAmount } from "./amounts";
 import type { ImportResult } from "./orders";
 
 export interface CustomerTotal {
-  nif: string;
+  taxId: string;
   customer: string;
   orders: number;
   total: number;
@@ -14,12 +14,12 @@ export interface CustomerTotal {
 export function customerTotals(result: ImportResult): CustomerTotal[] {
   const totals = new Map<string, CustomerTotal>();
   for (const order of result.orders) {
-    const entry = totals.get(order.nif) ?? { nif: order.nif, customer: order.customer, orders: 0, total: 0 };
+    const entry = totals.get(order.taxId) ?? { taxId: order.taxId, customer: order.customer, orders: 0, total: 0 };
     entry.orders += 1;
     entry.total += order.total;
-    totals.set(order.nif, entry);
+    totals.set(order.taxId, entry);
   }
-  return [...totals.values()].sort((a, b) => (a.nif < b.nif ? -1 : a.nif > b.nif ? 1 : 0));
+  return [...totals.values()].sort((a, b) => (a.taxId < b.taxId ? -1 : a.taxId > b.taxId ? 1 : 0));
 }
 
 function ordersLabel(count: number): string {
@@ -35,7 +35,7 @@ export function renderReport(result: ImportResult): string {
   let grandTotal = 0;
   for (const entry of customerTotals(result)) {
     grandTotal += entry.total;
-    lines.push(`${entry.nif.padEnd(10)} ${entry.customer.padEnd(30)} ${ordersLabel(entry.orders)} ${formatAmount(entry.total).padStart(14)}`);
+    lines.push(`${entry.taxId.padEnd(10)} ${entry.customer.padEnd(30)} ${ordersLabel(entry.orders)} ${formatAmount(entry.total).padStart(14)}`);
   }
   lines.push(`${"TOTAL".padEnd(41)} ${ordersLabel(result.orders.length)} ${formatAmount(grandTotal).padStart(14)}`);
   if (result.rejected.length > 0) {

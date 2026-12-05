@@ -1,5 +1,5 @@
 {
-  "name": "importador-pedidos",
+  "name": "order-import",
   "version": "3.1.0",
   "private": true,
   "description": "Imports the marketplace's monthly orders export into the back office.",

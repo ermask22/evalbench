@@ -3,7 +3,7 @@
 import { AmountError, formatAmount, parseAmount } from "./amounts";
 import { parseCsv } from "./csv";
 
-export const COLUMNS = ["pedido", "fecha", "cliente", "nif", "producto", "unidades", "precio", "total_linea", "notas"] as const;
+export const COLUMNS = ["order", "date", "customer", "tax_id", "product", "quantity", "price", "line_total", "notes"] as const;
 
 export type Column = (typeof COLUMNS)[number];
 
@@ -19,7 +19,7 @@ export interface Order {
   /** ISO date, yyyy-mm-dd. */
   date: string;
   customer: string;
-  nif: string;
+  taxId: string;
   lines: OrderLine[];
   total: number;
   notes: string[];
@@ -42,12 +42,12 @@ export class ImportError extends Error {}
 export function parseDate(text: string): string {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
   if (match === null) {
-    throw new ImportError(`fecha "${text}" is not dd/mm/yyyy`);
+    throw new ImportError(`date "${text}" is not dd/mm/yyyy`);
   }
   const [, day, month, year] = match;
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
   if (date.getUTCDate() !== Number(day) || date.getUTCMonth() !== Number(month) - 1) {
-    throw new ImportError(`fecha "${text}" is not a real date`);
+    throw new ImportError(`date "${text}" is not a real date`);
   }
   return `${year}-${month}-${day}`;
 }
@@ -57,7 +57,7 @@ function columnIndexes(header: string[]): Record<Column, number> {
   for (const column of COLUMNS) {
     const index = header.indexOf(column);
     if (index === -1) {
-      throw new ImportError(`the header has no column ${column}`);
+      throw new ImportError(`the header has no column "${column}"`);
     }
     indexes[column] = index;
   }
@@ -76,16 +76,16 @@ function amount(column: Column, text: string): number {
 }
 
 function parseLine(field: (column: Column) => string): OrderLine {
-  const units = Number(field("unidades"));
+  const units = Number(field("quantity"));
   if (!Number.isInteger(units) || units === 0) {
-    throw new ImportError(`unidades "${field("unidades")}" is not a non-zero integer`);
+    throw new ImportError(`quantity "${field("quantity")}" is not a non-zero integer`);
   }
-  const unitPrice = amount("precio", field("precio"));
-  const total = amount("total_linea", field("total_linea"));
+  const unitPrice = amount("price", field("price"));
+  const total = amount("line_total", field("line_total"));
   if (total !== units * unitPrice) {
-    throw new ImportError(`total_linea ${formatAmount(total)} is not ${units} × ${formatAmount(unitPrice)}`);
+    throw new ImportError(`line_total ${formatAmount(total)} is not ${units} × ${formatAmount(unitPrice)}`);
   }
-  return { product: field("producto"), units, unitPrice, total };
+  return { product: field("product"), units, unitPrice, total };
 }
 
 export function importOrders(text: string): ImportResult {
@@ -104,24 +104,24 @@ export function importOrders(text: string): ImportResult {
         throw new ImportError(`expected ${header.length} fields, found ${values.length}`);
       }
       const line = parseLine(field);
-      const id = field("pedido");
+      const id = field("order");
       let order = orders.get(id);
       if (order === undefined) {
-        order = { id, date: parseDate(field("fecha")), customer: field("cliente"), nif: field("nif"), lines: [], total: 0, notes: [] };
+        order = { id, date: parseDate(field("date")), customer: field("customer"), taxId: field("tax_id"), lines: [], total: 0, notes: [] };
         orders.set(id, order);
-      } else if (order.nif !== field("nif")) {
-        throw new ImportError(`nif ${field("nif")} differs from ${order.nif} earlier in the order`);
+      } else if (order.taxId !== field("tax_id")) {
+        throw new ImportError(`tax_id ${field("tax_id")} differs from ${order.taxId} earlier in the order`);
       }
       order.lines.push(line);
       order.total += line.total;
-      if (field("notas") !== "") {
-        order.notes.push(field("notas"));
+      if (field("notes") !== "") {
+        order.notes.push(field("notes"));
       }
     } catch (error) {
       if (!(error instanceof ImportError)) {
         throw error;
       }
-      rejected.push({ record: position + 1, order: field("pedido"), reason: error.message });
+      rejected.push({ record: position + 1, order: field("order"), reason: error.message });
     }
   });
   return { orders: [...orders.values()], rejected };

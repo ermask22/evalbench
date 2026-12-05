@@ -1,4 +1,4 @@
-/** Amounts in the exports use the Spanish format ("1.234,50"). Internally, money is cents. */
+/** Amounts in the exports use the marketplace's European format ("1.234,50"). Internally, money is cents. */
 
 export class AmountError extends Error {}
 
