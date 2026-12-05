@@ -22,8 +22,8 @@ test("parses dates", () => {
 test("groups records into orders and rejects wrong line totals", () => {
   const text = [
     HEADER,
-    "PED-1;02/05/2024;Ferretería Olmos S.L.;B45127788;Tornillo M6 (caja 100);4;3,95;15,80;",
-    "PED-1;02/05/2024;Ferretería Olmos S.L.;B45127788;Taladro percutor 800 W;1;89,90;89,90;",
+    "PED-1;02/05/2024;Tomás Olmos Ferrándiz;X4512778V;Tornillo M6 (caja 100);4;3,95;15,80;",
+    "PED-1;02/05/2024;Tomás Olmos Ferrándiz;X4512778V;Taladro percutor 800 W;1;89,90;89,90;",
     "PED-2;03/05/2024;Lucía Ferrer Gil;12345678Z;Lámpara de pie;2;45,00;95,00;",
   ].join("\r\n");
   const result = importOrders(text);
@@ -35,13 +35,13 @@ test("groups records into orders and rejects wrong line totals", () => {
 });
 
 test("renders the report", () => {
-  const text = [HEADER, "PED-1;02/05/2024;Ferretería Olmos S.L.;B45127788;Tornillo M6 (caja 100);4;3,95;15,80;"].join("\n");
+  const text = [HEADER, "PED-1;02/05/2024;Tomás Olmos Ferrándiz;X4512778V;Tornillo M6 (caja 100);4;3,95;15,80;"].join("\n");
   assert.equal(
     renderReport(importOrders(text)),
     [
       "Orders imported: 1 (1 lines), records rejected: 0",
       "",
-      "B45127788  Ferretería Olmos S.L.          1 order           15,80 €",
+      "X4512778V  Tomás Olmos Ferrándiz          1 order           15,80 €",
       "TOTAL                                     1 order           15,80 €",
       "",
     ].join("\n"),

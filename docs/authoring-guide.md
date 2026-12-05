@@ -20,8 +20,8 @@ read one of them alongside it.
   the two or three fixes a hurried developer would make and make sure the verifier
   catches them.
 - **Original and self-contained.** Invent the domain, the data and the code. Spanish
-  names in sample data (facturas, pedidos, mareas) are fine; real companies and real
-  people are not.
+  names in sample data (facturas, pedidos, mareas) are fine. The people in the data are
+  invented; no company is named, real or invented, and no real person.
 
 ## The folder
 

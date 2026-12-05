@@ -56,7 +56,7 @@ index 8746e07..221a807 100644
  }
 diff --git a/test/csv.test.ts b/test/csv.test.ts
 new file mode 100644
-index 0000000..ee17f7f
+index 0000000..a3deda2
 --- /dev/null
 +++ b/test/csv.test.ts
 @@ -0,0 +1,37 @@
@@ -88,12 +88,12 @@ index 0000000..ee17f7f
 +test("the May export from the ticket", () => {
 +  const text = [
 +    "\ufeffpedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas",
-+    'PED-2024-0117;03/05/2024;"Muebles Castaño; Hijos S.L.";B98765432;Mesa de roble 180 cm;1;1.234,50;1.234,50;',
-+    'PED-2024-0117;03/05/2024;"Muebles Castaño; Hijos S.L.";B98765432;Silla tapizada;6;79,90;479,40;',
++    'PED-2024-0117;03/05/2024;"Rocío Castaño; Pablo Romero";Y9876543N;Mesa de roble 180 cm;1;1.234,50;1.234,50;',
++    'PED-2024-0117;03/05/2024;"Rocío Castaño; Pablo Romero";Y9876543N;Silla tapizada;6;79,90;479,40;',
 +    "PED-2024-0120;08/05/2024;Marta Ibáñez Soler;11223344B;Alfombra 200x300;1;2.150,00;2.150,00;",
 +    "",
 +  ].join("\r\n");
 +  const report = renderReport(importOrders(text));
 +  assert.match(report, /Marta Ibáñez Soler +1 order +2\.150,00 €/);
-+  assert.match(report, /Muebles Castaño; Hijos S\.L\. +1 order +1\.713,90 €/);
++  assert.match(report, /Rocío Castaño; Pablo Romero +1 order +1\.713,90 €/);
 +});

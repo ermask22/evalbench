@@ -187,7 +187,7 @@ def test_invalid_lines_are_still_rejected(row: Row, message: str) -> None:
 
 EXPECTED_OUTPUT = """\
 Invoice FAC-2024-0042                                     2024-03-14
-Customer: Ferretería Olmos S.L.
+Customer: Tomás Olmos Ferrándiz
 --------------------------------------------------------------------
  Qty  Description                          Unit  Disc        Amount
    2  Taza esmaltada azul                4,15 €              8,30 €

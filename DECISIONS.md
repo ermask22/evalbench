@@ -67,9 +67,12 @@ Choices made while building evalbench, with the reason for each. Newest last.
     personal email.
 
 15. **Naming rule interpretation.** No company names, AI model or AI product names, and no
-    names of existing benchmarks appear anywhere. Languages and tools named in the brief
-    (Python, Node, Go, TypeScript, Docker, git, WSL, GitHub Actions) are used as plain
-    technical terms.
+    names of existing benchmarks appear anywhere. That covers invented companies too:
+    the customers in the sample data are invented people, and the company-style tax ids
+    were replaced by personal ones (NIE numbers with valid control letters). Languages and
+    tools named in the brief (Python, Node, Go, TypeScript, Docker, git, WSL, GitHub
+    Actions) are used as plain technical terms; `toolchain/package-lock.json` keeps the
+    registry addresses npm wrote into it, because `npm ci` installs from them.
 
 16. **Repository-relative state.** Run records, logs, reports and the Go build cache live
     in `.evalbench/` at the repository root (git-ignored). Nothing depends on paths

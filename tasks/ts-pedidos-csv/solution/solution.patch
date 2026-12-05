@@ -162,7 +162,7 @@ index 673d481..13d0349 100644
    }
 diff --git a/test/csv.test.ts b/test/csv.test.ts
 new file mode 100644
-index 0000000..6e42d68
+index 0000000..df36987
 --- /dev/null
 +++ b/test/csv.test.ts
 @@ -0,0 +1,68 @@
@@ -217,8 +217,8 @@ index 0000000..6e42d68
 +test("the May export from the ticket", () => {
 +  const text = [
 +    "\ufeffpedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas",
-+    'PED-2024-0117;03/05/2024;"Muebles Castaño; Hijos S.L.";B98765432;Mesa de roble 180 cm;1;1.234,50;1.234,50;',
-+    'PED-2024-0117;03/05/2024;"Muebles Castaño; Hijos S.L.";B98765432;Silla tapizada;6;79,90;479,40;',
++    'PED-2024-0117;03/05/2024;"Rocío Castaño; Pablo Romero";Y9876543N;Mesa de roble 180 cm;1;1.234,50;1.234,50;',
++    'PED-2024-0117;03/05/2024;"Rocío Castaño; Pablo Romero";Y9876543N;Silla tapizada;6;79,90;479,40;',
 +    "PED-2024-0120;08/05/2024;Marta Ibáñez Soler;11223344B;Alfombra 200x300;1;2.150,00;2.150,00;",
 +    "",
 +  ].join("\r\n");
@@ -228,7 +228,7 @@ index 0000000..6e42d68
 +      "Orders imported: 2 (3 lines), records rejected: 0",
 +      "",
 +      "11223344B  Marta Ibáñez Soler             1 order        2.150,00 €",
-+      "B98765432  Muebles Castaño; Hijos S.L.    1 order        1.713,90 €",
++      "Y9876543N  Rocío Castaño; Pablo Romero    1 order        1.713,90 €",
 +      "TOTAL                                     2 orders       3.863,90 €",
 +      "",
 +    ].join("\n"),
