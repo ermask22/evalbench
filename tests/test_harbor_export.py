@@ -131,7 +131,7 @@ def test_task_toml_reads_back_as_harbor_reads_it(task: Task, tmp_path: Path) -> 
 
 
 def test_any_title_reads_back_exactly(task: Task) -> None:
-    title = 'A "quoted" \\ back\tslash, a DEL \x7f and ñandú'
+    title = 'A "quoted" \\ back\tslash, a DEL \x7f and a naïve café'
     data = tomllib.loads(task_toml(dataclasses.replace(task, title=title, tags=("a-b",))))
     assert data["task"]["description"] == title
     assert data["task"]["keywords"] == ["a-b"]
