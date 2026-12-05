@@ -9,7 +9,7 @@ Status of each phase. Update after every phase so work can resume after an inter
 | 3. Remaining tasks | done | all six tasks valid, one commit per task |
 | 4. Docs and DEMO with real output | done | every README and DEMO command run in a fresh clone; outputs pasted from that run |
 | 5. Self-review | done | every file read again; each task reviewed for fairness (another correct fix passes, each candidate fails for a reason the ticket states); harness and verifiers hardened; one commit per task |
-| 6. Fresh-copy acceptance | pending | |
+| 6. Fresh-copy acceptance | done | `make setup` and `make check` pass in a fresh clone in a folder whose name contains a space, and in a clone on a Windows drive mounted in WSL, where every file looks executable |
 
 ## Tasks
 
