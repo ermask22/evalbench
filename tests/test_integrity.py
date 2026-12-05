@@ -79,3 +79,25 @@ def test_declared_fixtures_may_keep_crlf(task: Task) -> None:
 def test_dangling_symlink(task: Task) -> None:
     (task.starter_dir / "link").symlink_to(task.starter_dir / "nowhere")
     assert check_integrity(task).problems == ["starter/link is a dangling symlink"]
+
+
+def test_a_symlink_to_a_file_of_the_task_is_fine(task: Task) -> None:
+    files = check_integrity(task).files
+    (task.starter_dir / "add.sh").symlink_to("sum.sh")
+    report = check_integrity(task)
+    assert report.problems == []
+    assert report.files == files
+
+
+def test_binary_files_are_not_read_as_text(task: Task) -> None:
+    (task.starter_dir / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\xff\xfe")
+    assert check_integrity(task).problems == []
+
+
+def test_the_summary_lists_every_problem(task: Task) -> None:
+    (task.starter_dir / "sum.sh").chmod(0o644)
+    (task.starter_dir / "notes.txt").write_bytes(b"caf\xe9\n")
+    assert check_integrity(task).summary() == (
+        "starter/notes.txt is not valid UTF-8; "
+        "starter/sum.sh starts with #! but is not executable (modes lost?)"
+    )

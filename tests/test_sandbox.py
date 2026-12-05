@@ -43,6 +43,16 @@ def test_sandbox_copies_task_with_modes(task: Task) -> None:
         remove_tree(sandbox.root)
 
 
+def test_a_task_without_a_naive_check_gets_an_empty_naive_folder(task: Task) -> None:
+    task.naive_check.unlink()
+    sandbox = create_sandbox(task)
+    try:
+        assert sandbox.naive.is_dir()
+        assert not any(sandbox.naive.iterdir())
+    finally:
+        remove_tree(sandbox.root)
+
+
 def test_open_sandbox_cleans_up_unless_kept(task: Task) -> None:
     with open_sandbox(task) as sandbox:
         root = sandbox.root

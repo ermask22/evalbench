@@ -53,6 +53,26 @@ def test_parse_nested_node_junit(tmp_path: Path) -> None:
     assert checks[1].message == "Expected values to be strictly equal:"
 
 
+def test_junit_output_elements_and_bare_failures(tmp_path: Path) -> None:
+    junit = f"""\
+<testsuite>
+  <testcase name="prints first"><system-out>noise</system-out><failure/></testcase>
+  <testcase name="quiet"><system-err>warning</system-err></testcase>
+  <testcase name="long">
+    <failure>   \n\n  first line of the trace\nsecond line</failure>
+  </testcase>
+  <testcase><error message="{"x" * 400}"/></testcase>
+</testsuite>
+"""
+    checks = parse_junit(write(tmp_path / "junit.xml", junit))
+    assert checks == [
+        Check("prints first", Outcome.FAILED, ""),
+        Check("quiet", Outcome.PASSED),
+        Check("long", Outcome.FAILED, "first line of the trace"),
+        Check("unnamed", Outcome.ERROR, "x" * 297 + "..."),
+    ]
+
+
 def test_parse_tap_with_diagnostics_and_skips(tmp_path: Path) -> None:
     tap = (
         "TAP version 13\n"

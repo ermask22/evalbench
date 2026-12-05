@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
+import runpy
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from evalbench import cli as cli_module
 from evalbench.cli import main
 from evalbench.layout import Layout
 from evalbench.store import load_records
@@ -63,6 +67,20 @@ def test_run_then_report(bench: Layout, task: Task, capsys: pytest.CaptureFixtur
     report = json.loads((bench.report_dir / "report.json").read_text())
     assert report["summary"]["by_task"] == {"tiny-sum": {"runs": 2, "passed": 1}}
     assert (bench.report_dir / "report.md").read_text().startswith("# evalbench report")
+
+
+def test_failed_checks_without_a_message_take_one_line(
+    bench: Layout, task: Task, capsys: pytest.CaptureFixture[str]
+) -> None:
+    task.verifier_script.write_text(
+        "#!/usr/bin/env bash\n"
+        'printf "1..2\\nnot ok 1 - silent\\nnot ok 2 - also silent\\n" '
+        '> "$EVALBENCH_RESULTS/results.tap"\n'
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    assert cli(bench, "run", "tiny-sum", "--patch", str(task.solution_patch)) == 1
+    assert "\n  failed  silent\n  failed  also silent\n" in capsys.readouterr().out
 
 
 def test_patch_that_does_not_apply(
@@ -145,6 +163,43 @@ def test_root_is_discovered_from_a_subdirectory(
     monkeypatch.delenv("EVALBENCH_ROOT", raising=False)
     monkeypatch.chdir(bench.tasks_dir / "tiny-sum" / "starter")
     assert main(["list"]) == 0
+    assert "tiny-sum" in capsys.readouterr().out
+
+
+def test_without_a_root_it_says_how_to_give_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("EVALBENCH_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert main(["list"]) == 2
+    err = capsys.readouterr().err
+    assert "could not find the benchmark root" in err
+    assert "set EVALBENCH_ROOT" in err
+
+
+def test_it_refuses_to_run_outside_posix(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli_module, "os", SimpleNamespace(name="nt"))
+    assert main(["list"]) == 2
+    assert "evalbench needs Linux, WSL or another POSIX system" in capsys.readouterr().err
+
+
+def test_an_interrupt_exits_with_130(monkeypatch: pytest.MonkeyPatch) -> None:
+    def interrupted() -> Layout:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli_module, "find_layout", interrupted)
+    assert main(["list"]) == 130
+
+
+def test_python_dash_m_runs_the_cli(
+    bench: Layout, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["evalbench", "--root", str(bench.root), "list"])
+    with pytest.raises(SystemExit) as exit_info:
+        runpy.run_module("evalbench", run_name="__main__")
+    assert exit_info.value.code == 0
     assert "tiny-sum" in capsys.readouterr().out
 
 

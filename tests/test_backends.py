@@ -22,6 +22,7 @@ from evalbench.layout import Layout
 from evalbench.process import CommandResult
 from evalbench.sandbox import create_sandbox
 from evalbench.taskspec import Task
+from evalbench.toolchain import ToolStatus
 
 
 def options(argv: list[str], flag: str) -> list[str]:
@@ -123,6 +124,77 @@ def test_a_failed_docker_build_is_reported_with_its_log(
     assert problem == (
         f"docker build failed (exit code 17); see {tmp_path / 'logs' / 'docker-build.log'}"
     )
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        FileNotFoundError(2, "No such file or directory", "docker"),
+        subprocess.TimeoutExpired(["docker", "build"], 1800),
+    ],
+)
+def test_a_docker_build_that_cannot_run_is_reported(
+    bench: Layout,
+    task: Task,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+) -> None:
+    def fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert DockerBackend(bench).prepare(task, tmp_path / "logs") == f"docker build failed: {error}"
+
+
+def test_a_container_that_times_out_is_removed(
+    bench: Layout, task: Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: list[list[str]] = []
+    commands: list[list[str]] = []
+
+    def fake_run_logged(argv: list[str], **kwargs: Any) -> CommandResult:
+        started.append(argv)
+        kwargs["on_timeout"]()
+        return CommandResult(tuple(argv), -9, True, 0.0, kwargs["log_path"])
+
+    def fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        commands.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    sandbox = create_sandbox(task, parent=tmp_path)
+    backend = DockerBackend(bench)
+    monkeypatch.setattr(backends, "run_logged", fake_run_logged)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = backend.run_script(task, sandbox, sandbox.verifier / "run.sh", tmp_path / "log")
+    assert result.timed_out
+    # Killing the client does not stop the container; removing it does.
+    assert commands == [["docker", "rm", "--force", *options(started[0], "--name")]]
+
+
+def test_docker_toolchain_needs_only_bash_git_and_the_daemon(
+    bench: Layout, task: Task, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(backends, "docker_version", lambda: "27.3.1")
+    statuses = DockerBackend(bench).toolchain(task)
+    assert [status.tool for status in statuses] == ["bash", "git", "docker"]
+    assert statuses[-1] == ToolStatus("docker", ">=20", "27.3.1")
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "stdout", "version"),
+    [(0, "27.3.1\n", "27.3.1"), (1, "", None), (0, "\n", None)],
+    ids=["daemon-running", "daemon-down", "no-version"],
+)
+def test_docker_version_is_the_daemons(
+    monkeypatch: pytest.MonkeyPatch, exit_code: int, stdout: str, version: str | None
+) -> None:
+    def fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        assert argv == ["docker", "version", "--format", "{{.Server.Version}}"]
+        return subprocess.CompletedProcess(argv, exit_code, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert docker_version() == version
 
 
 def test_docker_version_is_none_without_docker(

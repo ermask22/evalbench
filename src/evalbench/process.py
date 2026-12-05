@@ -50,7 +50,9 @@ class CommandResult:
 
 
 def _set_limits(max_file_bytes: int) -> Callable[[], None]:
-    def apply() -> None:
+    # apply() runs in the child between fork and exec, where coverage cannot follow it;
+    # tests/test_process.py checks its effect on the command instead.
+    def apply() -> None:  # pragma: no cover
         _soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
         limit = max_file_bytes if hard == resource.RLIM_INFINITY else min(max_file_bytes, hard)
         resource.setrlimit(resource.RLIMIT_FSIZE, (limit, hard))

@@ -1,10 +1,16 @@
 from __future__ import annotations
 
 import os
+import signal
+import subprocess
+import sys
 import time
 from pathlib import Path
 
-from evalbench.process import run_logged, tail
+import pytest
+
+from evalbench import process
+from evalbench.process import CommandResult, run_logged, tail
 
 ENV = {"PATH": "/usr/bin:/bin"}
 
@@ -73,6 +79,74 @@ def test_background_processes_die_with_the_command(tmp_path: Path) -> None:
     )
     assert result.ok
     assert wait_until_gone(int(pid_file.read_text())), "a background process outlived the command"
+
+
+def test_a_command_that_ignores_sigterm_is_killed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(process, "TERM_GRACE_SECONDS", 0.5)
+    pid_file = tmp_path / "child.pid"
+    timeouts: list[str] = []
+    result = run_logged(
+        ["bash", "-c", f'trap "" TERM; sleep 60 & echo $! > {pid_file}; wait'],
+        cwd=tmp_path,
+        env=ENV,
+        timeout=1,
+        log_path=tmp_path / "out.log",
+        on_timeout=lambda: timeouts.append("called"),
+    )
+    assert result.timed_out
+    assert result.exit_code == -signal.SIGKILL
+    assert timeouts == ["called"]
+    assert wait_until_gone(int(pid_file.read_text())), "the grandchild survived SIGKILL"
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "description"),
+    [(0, "exit code 0"), (-9, "killed by SIGKILL"), (-200, "killed by signal 200")],
+)
+def test_describe_exit(tmp_path: Path, exit_code: int, description: str) -> None:
+    result = CommandResult(("true",), exit_code, False, 0.0, tmp_path / "out.log")
+    assert result.describe_exit() == description
+
+
+def test_commands_get_a_file_size_limit_and_no_core_dumps(tmp_path: Path) -> None:
+    log = tmp_path / "limits.log"
+    run_logged(
+        ["bash", "-c", "ulimit -f; ulimit -c"],
+        cwd=tmp_path,
+        env=ENV,
+        timeout=10,
+        log_path=log,
+        max_file_bytes=1024 * 1024,
+    )
+    # bash reports both limits in blocks of 1024 bytes.
+    assert log.read_text().splitlines()[1:] == ["1024", "0"]
+
+
+def test_a_lower_hard_file_size_limit_is_respected(tmp_path: Path) -> None:
+    # Asking for more than the hard limit the harness runs under would make every command
+    # fail to start; the lower hard limit is used instead.
+    script = """\
+import resource, sys
+from pathlib import Path
+from evalbench.process import run_logged
+
+resource.setrlimit(resource.RLIMIT_FSIZE, (512 * 1024, 512 * 1024))
+log = Path(sys.argv[1])
+result = run_logged(
+    ["bash", "-c", "ulimit -f"],
+    cwd=log.parent,
+    env={"PATH": "/usr/bin:/bin"},
+    timeout=10,
+    log_path=log,
+    max_file_bytes=4 * 1024 * 1024,
+)
+sys.exit(result.exit_code)
+"""
+    log = tmp_path / "limits.log"
+    subprocess.run([sys.executable, "-c", script, str(log)], check=True, timeout=60)
+    assert log.read_text().splitlines()[1:] == ["512"]
 
 
 def test_file_size_limit_stops_runaway_output(tmp_path: Path) -> None:

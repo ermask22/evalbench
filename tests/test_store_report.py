@@ -75,6 +75,10 @@ def test_records_round_trip_and_bad_files_are_reported(tmp_path: Path) -> None:
     ]
 
 
+def test_without_a_runs_folder_there_are_no_records(tmp_path: Path) -> None:
+    assert load_records(tmp_path / "runs") == ([], [])
+
+
 def test_report_uses_the_latest_runs() -> None:
     records = [
         record("1-a"),

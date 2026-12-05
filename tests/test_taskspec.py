@@ -57,7 +57,15 @@ def test_loads_a_valid_task(tmp_path: Path) -> None:
         ('python = ">=3.11"', 'perl = ">=5"', "unknown tool"),
         (f'sha256 = "{DIGEST}"', 'sha256 = "abc"', "invalid sha256"),
         ('path = "starter/data.csv"', 'path = "../escape.csv"', "relative to the task folder"),
+        ('path = "starter/data.csv"', 'path = "/etc/passwd"', "relative to the task folder"),
         ('title = "A demo"', 'title = "A demo"\nowner = "me"', "unknown keys: owner"),
+        ('title = "A demo"', "title = 7", "'title' must be a non-empty string"),
+        ('title = "A demo"', 'title = "  "', "'title' must be a non-empty string"),
+        ('tags = ["demo"]', 'tags = ["demo", "demo"]', "tags must be unique"),
+        ('python = ">=3.11"', "python = 3", "must be a string such as '>=22'"),
+        ("[requires]\n", 'requires = "python"\n[unused]\n', "'requires' must be a table"),
+        ("[[fixtures]]", "[fixtures]", "'fixtures' must be an array of tables"),
+        (f'sha256 = "{DIGEST}"', "", "needs 'path' and 'sha256' strings"),
     ],
 )
 def test_rejects_invalid_fields(tmp_path: Path, old: str, new: str, message: str) -> None:
@@ -92,6 +100,20 @@ def test_discover_requires_every_folder_to_be_a_task(tmp_path: Path) -> None:
     (tmp_path / ".hidden").mkdir()
     with pytest.raises(TaskSpecError, match=r"stray: missing task\.toml"):
         discover_tasks(tmp_path)
+
+
+def test_a_task_without_candidates_has_no_candidate_patches(tmp_path: Path) -> None:
+    task = load_task(make_task(tmp_path, VALID.format(digest=DIGEST)))
+    assert task.candidate_patches() == []
+    write(task.candidates_dir / "b.patch", "")
+    write(task.candidates_dir / "a.patch", "")
+    write(task.candidates_dir / "NOTES.md", "")
+    assert [p.name for p in task.candidate_patches()] == ["a.patch", "b.patch"]
+
+
+def test_discover_needs_a_tasks_folder(tmp_path: Path) -> None:
+    with pytest.raises(TaskSpecError, match="is not a directory"):
+        discover_tasks(tmp_path / "missing")
 
 
 def test_find_task_lists_known_tasks(tmp_path: Path) -> None:

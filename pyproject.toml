@@ -32,6 +32,18 @@ extend-exclude = ["tasks", "tests/fixtures", ".evalbench"]
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PTH", "RET", "PT"]
 
+[tool.coverage.run]
+branch = true
+source_pkgs = ["evalbench"]
+# With the rest of the harness state: git ignores it and `make clean` removes it.
+data_file = ".evalbench/coverage"
+
+[tool.coverage.report]
+# Every line and branch of the harness is exercised by its tests.
+fail_under = 100
+show_missing = true
+skip_covered = true
+
 [tool.mypy]
 python_version = "3.11"
 strict = true

@@ -28,8 +28,9 @@ lint: | $(PY) ## Lint and format check with ruff
 typecheck: | $(PY) ## Type-check the harness and its tests with mypy --strict
 	$(PY) -m mypy
 
-test: | $(PY) ## Run the harness unit tests
-	$(PY) -m pytest -q
+test: | $(PY) ## Run the harness unit tests and require full branch coverage of the harness
+	$(PY) -m coverage run -m pytest -q
+	$(PY) -m coverage report
 
 validate: | $(PY) ## Validate every task: starter fails, solution passes 3 times, candidates are caught
 	$(PY) -m evalbench validate
