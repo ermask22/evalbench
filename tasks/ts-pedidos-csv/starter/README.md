@@ -18,9 +18,10 @@ conventions:
 - A field may be enclosed in double quotes. A quoted field may contain semicolons,
   line breaks and double quotes; a double quote inside a quoted field is written twice
   (`"Bar ""El Puerto"""` is `Bar "El Puerto"`).
-- Amounts use the Spanish format: an optional minus sign, the integer part with or
-  without dots between groups of three digits, and optionally a comma followed by one
-  or two decimals (`1.234,50`, `1234,5`, `-45,00`, `7`).
+- Amounts use the Spanish format, with no spaces and no currency sign: an optional
+  minus sign, the integer part with or without dots between groups of three digits, and
+  optionally a comma followed by one or two decimals (`1.234,50`, `1234,5`, `-45,00`,
+  `7`).
 
 The first record is the header:
 

@@ -77,7 +77,7 @@ function amount(column: Column, text: string): number {
 
 function parseLine(field: (column: Column) => string): OrderLine {
   const units = Number(field("unidades"));
-  if (!Number.isInteger(units) || units === 0 || field("unidades").trim() === "") {
+  if (!Number.isInteger(units) || units === 0) {
     throw new ImportError(`unidades "${field("unidades")}" is not a non-zero integer`);
   }
   const unitPrice = amount("precio", field("precio"));

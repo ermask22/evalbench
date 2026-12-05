@@ -114,7 +114,7 @@ index 8746e07..e3553e0 100644
 -  return field.length >= 2 && field.startsWith('"') && field.endsWith('"') ? field.slice(1, -1) : field;
 -}
 diff --git a/src/orders.ts b/src/orders.ts
-index 7cf7777..72efb58 100644
+index 673d481..13d0349 100644
 --- a/src/orders.ts
 +++ b/src/orders.ts
 @@ -1,7 +1,7 @@

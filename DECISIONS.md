@@ -61,9 +61,10 @@ Choices made while building evalbench, with the reason for each. Newest last.
     by polling `runtime.NumGoroutine` back to its baseline.
 
 14. **Git identity for commits.** No global identity was configured on the build
-    machine, so the repository uses a repo-local identity with the author name
-    "Miguel Albaladejo" and a non-routable noreply-style address rather than a personal
-    email.
+    machine, so the repository uses a repo-local identity: the author name "Miguel
+    Albaladejo" and the private noreply address that the code hosting service gives the
+    author's account, so commits are attributed to that account without publishing a
+    personal email.
 
 15. **Naming rule interpretation.** No company names, AI model or AI product names, and no
     names of existing benchmarks appear anywhere. Languages and tools named in the brief
@@ -114,8 +115,20 @@ Choices made while building evalbench, with the reason for each. Newest last.
 
 25. **Tool requirements include GNU tar.** The release task's reference solution needs
     `tar --sort=name` (GNU tar 1.28+), so `tar` is a probed tool like `git` or `go`, and a
-    missing or old tar is an environment error, not a task failure.
+    missing or old tar is an environment error, not a task failure. The probe accepts
+    only a `tar --version` that says "GNU tar": BSD tar and BusyBox tar print version
+    numbers that would satisfy `>=1.28` by accident.
 
 26. **No commit trailers that name tools.** The brief forbids naming any company, AI
     model or AI product anywhere, and commit messages are part of the public repository,
     so commits carry only the author and a plain description.
+
+27. **A run folder is claimed once and never released.** `new_run_id` claims the folder
+    with `mkdir`, and every later step empties it in place instead of removing and
+    recreating it, so two runs started in the same second can never share a folder.
+
+28. **Executable bits are checked against git where the file system cannot keep them.**
+    On a Windows drive mounted in WSL every file looks executable, and git records
+    `core.fileMode = false` when it creates such a checkout. There the repository test
+    for executable bits reads the modes from git's index, so the gate passes from either
+    kind of checkout while still catching a script committed without its bit.

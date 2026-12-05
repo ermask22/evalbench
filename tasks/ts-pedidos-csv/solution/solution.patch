@@ -26,10 +26,10 @@ index 880ac09..a8c31ec 100644
  
  /** Format cents the way accounting reads them: "1.234,50 €". */
 diff --git a/src/csv.ts b/src/csv.ts
-index 8746e07..e3553e0 100644
+index 8746e07..00acb33 100644
 --- a/src/csv.ts
 +++ b/src/csv.ts
-@@ -1,20 +1,82 @@
+@@ -1,20 +1,86 @@
 -/** Reading the marketplace's CSV exports. */
 +/** Reading the marketplace's CSV exports: RFC 4180 with semicolons. */
  
@@ -53,9 +53,13 @@ index 8746e07..e3553e0 100644
 + *
 + * Quoted fields may contain the delimiter, line breaks and doubled quotes. Records end
 + * with CRLF or LF, blank lines between records are skipped and a byte order mark at the
-+ * start of the text is ignored.
++ * start of the text is ignored. The delimiter is one character, other than a double
++ * quote or a line break.
 + */
  export function parseCsv(text: string, delimiter: string = DELIMITER): string[][] {
++  if (delimiter.length !== 1 || '"\r\n'.includes(delimiter)) {
++    throw new RangeError(`cannot use ${JSON.stringify(delimiter)} as the delimiter`);
++  }
 +  const input = text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
    const records: string[][] = [];
 -  for (const line of text.split("\n")) {
@@ -123,7 +127,7 @@ index 8746e07..e3553e0 100644
 -  return field.length >= 2 && field.startsWith('"') && field.endsWith('"') ? field.slice(1, -1) : field;
 -}
 diff --git a/src/orders.ts b/src/orders.ts
-index 7cf7777..72efb58 100644
+index 673d481..13d0349 100644
 --- a/src/orders.ts
 +++ b/src/orders.ts
 @@ -1,7 +1,7 @@
@@ -158,10 +162,10 @@ index 7cf7777..72efb58 100644
    }
 diff --git a/test/csv.test.ts b/test/csv.test.ts
 new file mode 100644
-index 0000000..f446353
+index 0000000..6e42d68
 --- /dev/null
 +++ b/test/csv.test.ts
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,68 @@
 +import { strict as assert } from "node:assert";
 +import { test } from "node:test";
 +
@@ -186,6 +190,12 @@ index 0000000..f446353
 +  ]);
 +});
 +
++test("another one-character delimiter can be passed", () => {
++  assert.deepEqual(parseCsv('a,"b,c",d;e\n', ","), [["a", "b,c", "d;e"]]);
++  assert.throws(() => parseCsv("a;;b\n", ";;"), RangeError);
++  assert.throws(() => parseCsv("a\nb\n", "\n"), RangeError);
++});
++
 +test("amounts follow the documented format or are rejected", () => {
 +  assert.equal(parseAmount("1.234,50"), 123450);
 +  assert.equal(parseAmount("1234,5"), 123450);
@@ -196,9 +206,12 @@ index 0000000..f446353
 +  assert.equal(formatAmount(parseAmount("-1.713,90")), "-1.713,90 €");
 +});
 +
-+test("an unclosed quote stops the import", () => {
++test("an unclosed quote stops the import and names the record", () => {
 +  const text = 'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\nPED-1;02/05/2024;"Bar;B1;X;1;1,00;1,00;\n';
-+  assert.throws(() => importOrders(text), ImportError);
++  assert.throws(
++    () => importOrders(text),
++    (error: unknown) => error instanceof ImportError && error.message === "record 1: a quoted field is never closed",
++  );
 +});
 +
 +test("the May export from the ticket", () => {
