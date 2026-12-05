@@ -1,7 +1,7 @@
 # Watering rota and printable templates.
 
 DAYS=(monday tuesday wednesday thursday friday saturday sunday)
-TEMPLATES_DIR="$HUERTA_HOME/share/huerta/templates"
+TEMPLATES_DIR="$GARDEN_HOME/share/garden/templates"
 
 is_day() {
   local day
@@ -14,7 +14,7 @@ is_day() {
 watering_rota() {
   local day=$1
   if ! is_day "$day"; then
-    echo "huerta: unknown day '$day'" >&2
+    echo "garden: unknown day '$day'" >&2
     return 2
   fi
   ROTA_DAY=$day
@@ -37,7 +37,7 @@ rota_line() {
 print_template() {
   local file="$TEMPLATES_DIR/$1.txt"
   if [ ! -f "$file" ]; then
-    echo "huerta: no template '$1'; available:" >&2
+    echo "garden: no template '$1'; available:" >&2
     ls "$TEMPLATES_DIR" | sed 's/\.txt$//; s/^/  /' >&2
     return 1
   fi

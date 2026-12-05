@@ -1,4 +1,4 @@
-// Command mareas prints the day's high and low water for every tide gauge.
+// Command tides prints the day's high and low water for every tide gauge.
 package main
 
 import (
@@ -10,8 +10,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"mareas/internal/collect"
-	"mareas/internal/tide"
+	"tides/internal/collect"
+	"tides/internal/tide"
 )
 
 func main() {
@@ -19,7 +19,7 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("mareas", flag.ContinueOnError)
+	flags := flag.NewFlagSet("tides", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	dir := flags.String("data", "data", "directory with one <STATION>.csv per gauge")
 	workers := flags.Int("workers", 4, "stations read at the same time")

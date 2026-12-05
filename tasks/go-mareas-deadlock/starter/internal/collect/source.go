@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"mareas/internal/tide"
+	"tides/internal/tide"
 )
 
 // DirSource reads each station's readings from <Dir>/<STATION>.csv.

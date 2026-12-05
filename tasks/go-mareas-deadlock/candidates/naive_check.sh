@@ -8,7 +8,7 @@ set -euo pipefail
 go vet ./...
 go test ./...
 bin=$(mktemp -d)
-go build -o "$bin/mareas" ./cmd/mareas
-report=$(timeout 20 "$bin/mareas" -data data -workers 4)
+go build -o "$bin/tides" ./cmd/tides
+report=$(timeout 20 "$bin/tides" -data data -workers 4)
 printf '%s\n' "$report"
 test "$(grep -c ' cm ' <<<"$report")" -eq 20

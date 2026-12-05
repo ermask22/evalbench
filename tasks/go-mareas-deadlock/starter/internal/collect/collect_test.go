@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"mareas/internal/tide"
+	"tides/internal/tide"
 )
 
 type memorySource map[string][]tide.Reading
@@ -19,12 +19,12 @@ func TestCollectSummarizesEveryStation(t *testing.T) {
 		return tide.Reading{At: time.Date(2024, 3, 11, hour, 0, 0, 0, time.UTC), LevelCm: level}
 	}
 	src := memorySource{
-		"VIGO":    {at(0, 212), at(6, 98), at(12, 301)},
-		"CADIZ":   {at(0, 180), at(6, 320)},
-		"BILBAO":  {at(0, 400)},
-		"ALMERIA": {at(0, 50), at(6, 61)},
+		"TERNMOUTH": {at(0, 212), at(6, 98), at(12, 301)},
+		"ELDERBY":   {at(0, 180), at(6, 320)},
+		"CRAGHOLM":  {at(0, 400)},
+		"BRACKNESS": {at(0, 50), at(6, 61)},
 	}
-	summaries, err := Collect(context.Background(), src, []string{"VIGO", "CADIZ", "BILBAO", "ALMERIA"}, 2)
+	summaries, err := Collect(context.Background(), src, []string{"TERNMOUTH", "ELDERBY", "CRAGHOLM", "BRACKNESS"}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,16 +32,16 @@ func TestCollectSummarizesEveryStation(t *testing.T) {
 	for _, summary := range summaries {
 		stations = append(stations, summary.Station)
 	}
-	if len(stations) != 4 || stations[0] != "ALMERIA" || stations[3] != "VIGO" {
+	if len(stations) != 4 || stations[0] != "BRACKNESS" || stations[3] != "TERNMOUTH" {
 		t.Fatalf("unexpected stations %v", stations)
 	}
 	if summaries[3].RangeCm() != 203 {
-		t.Fatalf("unexpected VIGO summary %+v", summaries[3])
+		t.Fatalf("unexpected TERNMOUTH summary %+v", summaries[3])
 	}
 }
 
 func TestCollectNeedsAWorker(t *testing.T) {
-	if _, err := Collect(context.Background(), memorySource{}, []string{"VIGO"}, 0); err == nil {
+	if _, err := Collect(context.Background(), memorySource{}, []string{"TERNMOUTH"}, 0); err == nil {
 		t.Fatal("expected an error for zero workers")
 	}
 }
@@ -52,11 +52,11 @@ func TestDirSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stations) == 0 || stations[0] != "ALGECIRAS" {
+	if len(stations) == 0 || stations[0] != "ASHMOUTH" {
 		t.Fatalf("unexpected stations %v", stations)
 	}
-	readings, err := src.Readings(context.Background(), "VIGO")
+	readings, err := src.Readings(context.Background(), "TERNMOUTH")
 	if err != nil || len(readings) != 25 {
-		t.Fatalf("VIGO: %d readings, error %v", len(readings), err)
+		t.Fatalf("TERNMOUTH: %d readings, error %v", len(readings), err)
 	}
 }

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# garden: plots and watering rota of the community garden.
+set -euo pipefail
+
+GARDEN_HOME=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=lib/plots.sh
+. "$GARDEN_HOME/lib/plots.sh"
+# shellcheck source=lib/rota.sh
+. "$GARDEN_HOME/lib/rota.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: garden plots            list the plots, their holders and crops
+       garden rota DAY         who waters on DAY (monday ... sunday)
+       garden template NAME    print a template from share/garden/templates
+       garden version          print the version of this copy
+USAGE
+}
+
+main() {
+  case ${1:-} in
+    plots)
+      list_plots
+      ;;
+    rota)
+      [ $# -eq 2 ] || { usage >&2; return 2; }
+      watering_rota "$2"
+      ;;
+    template)
+      [ $# -eq 2 ] || { usage >&2; return 2; }
+      print_template "$2"
+      ;;
+    version)
+      if [ -f "$GARDEN_HOME/VERSION" ]; then
+        echo "garden $(cat "$GARDEN_HOME/VERSION")"
+      else
+        echo "garden (development copy)"
+      fi
+      ;;
+    -h | --help)
+      usage
+      ;;
+    *)
+      usage >&2
+      return 2
+      ;;
+  esac
+}
+
+main "$@"

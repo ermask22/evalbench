@@ -1,7 +1,7 @@
-# Plots of the garden, read from share/huerta/plots.tsv.
+# Plots of the garden, read from share/garden/plots.tsv.
 # Columns: id, holder, crop, watering days (comma separated). The first line is a header.
 
-PLOTS_FILE="$HUERTA_HOME/share/huerta/plots.tsv"
+PLOTS_FILE="$GARDEN_HOME/share/garden/plots.tsv"
 
 # each_plot FUNCTION: call FUNCTION id holder crop days for every plot.
 each_plot() {

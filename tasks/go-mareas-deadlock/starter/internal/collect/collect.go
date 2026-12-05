@@ -7,7 +7,7 @@ import (
 	"sort"
 	"sync"
 
-	"mareas/internal/tide"
+	"tides/internal/tide"
 )
 
 // Source gives the readings of one station. Implementations must honour ctx.

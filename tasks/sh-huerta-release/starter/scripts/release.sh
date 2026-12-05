@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the release tarball of huerta.
+# Build the release tarball of garden.
 #
 #   scripts/release.sh [--output DIR]
 #
-# Writes DIR/huerta-<version>.tar.gz and its checksum, DIR/huerta-<version>.tar.gz.sha256,
+# Writes DIR/garden-<version>.tar.gz and its checksum, DIR/garden-<version>.tar.gz.sha256,
 # where <version> is the latest release tag without its "v". DIR defaults to dist/.
 set -euo pipefail
 
@@ -31,7 +31,7 @@ cd "$(dirname "$0")/.."
 # The latest release is the last v* tag.
 tag=$(git tag --list 'v*' | sort | tail -n 1)
 version=${tag#v}
-name=huerta-$version
+name=garden-$version
 
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
