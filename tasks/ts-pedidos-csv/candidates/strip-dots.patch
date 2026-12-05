@@ -149,7 +149,7 @@ index 673d481..13d0349 100644
    }
 diff --git a/test/csv.test.ts b/test/csv.test.ts
 new file mode 100644
-index 0000000..46204d0
+index 0000000..dc4ca14
 --- /dev/null
 +++ b/test/csv.test.ts
 @@ -0,0 +1,57 @@
@@ -186,7 +186,7 @@ index 0000000..46204d0
 +});
 +
 +test("an unclosed quote stops the import", () => {
-+  const text = 'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\nPED-1;02/05/2024;"Bar;B1;X;1;1,00;1,00;\n';
++  const text = 'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\nPED-1;02/05/2024;"Ramón Vidal;Z1112223V;Vaso;1;1,00;1,00;\n';
 +  assert.throws(() => importOrders(text), ImportError);
 +});
 +

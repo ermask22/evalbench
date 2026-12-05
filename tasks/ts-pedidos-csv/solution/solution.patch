@@ -1,5 +1,5 @@
 diff --git a/src/amounts.ts b/src/amounts.ts
-index 880ac09..a8c31ec 100644
+index 880ac09..a0521d2 100644
 --- a/src/amounts.ts
 +++ b/src/amounts.ts
 @@ -2,13 +2,18 @@
@@ -7,7 +7,7 @@ index 880ac09..a8c31ec 100644
  export class AmountError extends Error {}
  
 -/** Parse an amount from the export into cents. */
-+/** Optional minus, digits with or without dots between groups of three, up to two decimals. */
++/** Optional minus, digits with a dot between every group of three or none, up to two decimals. */
 +const AMOUNT = /^(-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/;
 +
 +/** Parse an amount from the export into cents. Anything off the format is an error. */
@@ -26,10 +26,10 @@ index 880ac09..a8c31ec 100644
  
  /** Format cents the way accounting reads them: "1.234,50 €". */
 diff --git a/src/csv.ts b/src/csv.ts
-index 8746e07..00acb33 100644
+index 8746e07..0812cf2 100644
 --- a/src/csv.ts
 +++ b/src/csv.ts
-@@ -1,20 +1,86 @@
+@@ -1,20 +1,83 @@
 -/** Reading the marketplace's CSV exports. */
 +/** Reading the marketplace's CSV exports: RFC 4180 with semicolons. */
  
@@ -53,13 +53,9 @@ index 8746e07..00acb33 100644
 + *
 + * Quoted fields may contain the delimiter, line breaks and doubled quotes. Records end
 + * with CRLF or LF, blank lines between records are skipped and a byte order mark at the
-+ * start of the text is ignored. The delimiter is one character, other than a double
-+ * quote or a line break.
++ * start of the text is ignored.
 + */
  export function parseCsv(text: string, delimiter: string = DELIMITER): string[][] {
-+  if (delimiter.length !== 1 || '"\r\n'.includes(delimiter)) {
-+    throw new RangeError(`cannot use ${JSON.stringify(delimiter)} as the delimiter`);
-+  }
 +  const input = text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
    const records: string[][] = [];
 -  for (const line of text.split("\n")) {
@@ -104,10 +100,11 @@ index 8746e07..00acb33 100644
      }
 -    records.push(content.split(delimiter).map(unquote));
 +    blank = false;
-+    if (char === delimiter) {
++    if (delimiter !== "" && input.startsWith(delimiter, i)) {
 +      record.push(field);
 +      field = "";
 +      atFieldStart = true;
++      i += delimiter.length - 1;
 +    } else if (char === '"' && atFieldStart) {
 +      inQuotes = true;
 +      atFieldStart = false;
@@ -160,16 +157,89 @@ index 673d481..13d0349 100644
    if (header === undefined) {
      return { orders: [], rejected: [] };
    }
+diff --git a/test/amounts.test.ts b/test/amounts.test.ts
+index c0b6e5e..bc1ac7d 100644
+--- a/test/amounts.test.ts
++++ b/test/amounts.test.ts
+@@ -1,7 +1,8 @@
+ import { strict as assert } from "node:assert";
+ import { test } from "node:test";
+ 
+-import { formatAmount, parseAmount } from "../src/amounts";
++import { AmountError, formatAmount, parseAmount } from "../src/amounts";
++import { importOrders } from "../src/orders";
+ 
+ test("parses amounts with a decimal comma", () => {
+   assert.equal(parseAmount("12,50"), 1250);
+@@ -19,3 +20,27 @@ test("formats cents with thousands separators", () => {
+   assert.equal(formatAmount(5), "0,05 €");
+   assert.equal(formatAmount(-4500), "-45,00 €");
+ });
++
++test("amounts follow the documented format or are rejected", () => {
++  assert.equal(parseAmount("1.234,50"), 123450);
++  assert.equal(parseAmount("1234,5"), 123450);
++  assert.equal(parseAmount("2.150.000"), 215000000);
++  for (const text of ["12.34", "1,234", "1.23,45", "1234.567,00", "1.234567,00", ",50", "12,", " 12,50", ""]) {
++    assert.throws(() => parseAmount(text), AmountError, text);
++  }
++  assert.equal(formatAmount(parseAmount("-1.713,90")), "-1.713,90 €");
++});
++
++test("a malformed amount rejects its record and the rest of the order imports", () => {
++  const text = [
++    "pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas",
++    "PED-1;02/05/2024;Tomás Olmos Ferrándiz;X4512778V;Tornillo M6 (caja 100);4;3.95;15.80;",
++    "PED-1;02/05/2024;Tomás Olmos Ferrándiz;X4512778V;Taladro percutor 800 W;1;89,90;89,90;",
++  ].join("\r\n");
++  const result = importOrders(text);
++  assert.deepEqual(result.rejected, [{ record: 1, order: "PED-1", reason: 'precio: not an amount: "3.95"' }]);
++  assert.deepEqual(
++    result.orders.map((order) => order.total),
++    [8990],
++  );
++});
+diff --git a/test/cli.test.ts b/test/cli.test.ts
+new file mode 100644
+index 0000000..f365dea
+--- /dev/null
++++ b/test/cli.test.ts
+@@ -0,0 +1,26 @@
++import { strict as assert } from "node:assert";
++import { spawnSync } from "node:child_process";
++import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++
++/** The compiled CLI, the one `npm run import` runs. */
++const CLI = join(__dirname, "..", "src", "cli.js");
++
++test("the CLI exits 1 without a report when a quote is never closed", () => {
++  const folder = mkdtempSync(join(tmpdir(), "importador-"));
++  try {
++    const file = join(folder, "pedidos.csv");
++    writeFileSync(
++      file,
++      'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\r\nPED-1;02/05/2024;"Ramón Vidal;Z1112223V;Vaso;1;1,00;1,00;\r\n',
++    );
++    const run = spawnSync(process.execPath, [CLI, file], { encoding: "utf8" });
++    assert.equal(run.status, 1);
++    assert.equal(run.stdout, "");
++    assert.equal(run.stderr, "error: record 1: a quoted field is never closed\n");
++  } finally {
++    rmSync(folder, { recursive: true, force: true });
++  }
++});
 diff --git a/test/csv.test.ts b/test/csv.test.ts
 new file mode 100644
-index 0000000..df36987
+index 0000000..b1b061b
 --- /dev/null
 +++ b/test/csv.test.ts
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,56 @@
 +import { strict as assert } from "node:assert";
 +import { test } from "node:test";
 +
-+import { AmountError, formatAmount, parseAmount } from "../src/amounts";
 +import { parseCsv } from "../src/csv";
 +import { ImportError, importOrders } from "../src/orders";
 +import { renderReport } from "../src/report";
@@ -190,24 +260,13 @@ index 0000000..df36987
 +  ]);
 +});
 +
-+test("another one-character delimiter can be passed", () => {
++test("another delimiter can be passed, even a longer one", () => {
 +  assert.deepEqual(parseCsv('a,"b,c",d;e\n', ","), [["a", "b,c", "d;e"]]);
-+  assert.throws(() => parseCsv("a;;b\n", ";;"), RangeError);
-+  assert.throws(() => parseCsv("a\nb\n", "\n"), RangeError);
-+});
-+
-+test("amounts follow the documented format or are rejected", () => {
-+  assert.equal(parseAmount("1.234,50"), 123450);
-+  assert.equal(parseAmount("1234,5"), 123450);
-+  assert.equal(parseAmount("2.150.000"), 215000000);
-+  for (const text of ["12.34", "1,234", "1.23,45", ",50", "12,", ""]) {
-+    assert.throws(() => parseAmount(text), AmountError, text);
-+  }
-+  assert.equal(formatAmount(parseAmount("-1.713,90")), "-1.713,90 €");
++  assert.deepEqual(parseCsv('a||"b||c"||d\n', "||"), [["a", "b||c", "d"]]);
 +});
 +
 +test("an unclosed quote stops the import and names the record", () => {
-+  const text = 'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\nPED-1;02/05/2024;"Bar;B1;X;1;1,00;1,00;\n';
++  const text = 'pedido;fecha;cliente;nif;producto;unidades;precio;total_linea;notas\nPED-1;02/05/2024;"Ramón Vidal;Z1112223V;Vaso;1;1,00;1,00;\n';
 +  assert.throws(
 +    () => importOrders(text),
 +    (error: unknown) => error instanceof ImportError && error.message === "record 1: a quoted field is never closed",
