@@ -20,9 +20,12 @@ def is_running(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    # A zombie still answers signal 0; check its state.
-    status = Path(f"/proc/{pid}/stat")
-    return not (status.exists() and status.read_text().split()[2] == "Z")
+    # A zombie still answers signal 0; check its state. Its stat file goes away as soon
+    # as it is reaped, which can happen while we look.
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
+    except FileNotFoundError:
+        return False
 
 
 def wait_until_gone(pid: int, seconds: float = 5.0) -> bool:
