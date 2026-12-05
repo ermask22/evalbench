@@ -60,7 +60,17 @@ def test_no_unfinished_work_markers() -> None:
 
 
 def test_text_files_use_lf_endings() -> None:
-    crlf = [str(p.relative_to(REPO_ROOT)) for p in repo_files() if b"\r\n" in p.read_bytes()]
+    # Declared fixtures are exempt: their exact bytes (CRLF included) are checksummed.
+    fixtures = {
+        task.root / fixture.path
+        for task in discover_tasks(REPO_ROOT / "tasks")
+        for fixture in task.fixtures
+    }
+    crlf = [
+        str(p.relative_to(REPO_ROOT))
+        for p in repo_files()
+        if p not in fixtures and b"\r\n" in p.read_bytes()
+    ]
     assert crlf == []
 
 

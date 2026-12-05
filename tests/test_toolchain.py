@@ -17,6 +17,7 @@ from tests.helpers import write
         ("GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)", (5, 2, 37)),
         ("Version 5.9.3", (5, 9, 3)),
         ("pytest 9.2.0", (9, 2, 0)),
+        ("tar (GNU tar) 1.35", (1, 35)),
     ],
 )
 def test_parse_version(text: str, version: tuple[int, ...]) -> None:

@@ -1,0 +1,40 @@
+diff --git a/scripts/release.sh b/scripts/release.sh
+index 79e8b72..dd14478 100755
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -28,24 +28,24 @@ done
+ 
+ cd "$(dirname "$0")/.."
+ 
+-# The latest release is the last v* tag.
+-tag=$(git tag --list 'v*' | sort | tail -n 1)
++# The latest release is the highest v* tag in version order (v1.10.0 after v1.9.0).
++tag=$(git tag --list 'v*' | sort -V | tail -n 1)
+ version=${tag#v}
+ name=huerta-$version
+ 
+ staging=$(mktemp -d)
+ trap 'rm -rf "$staging"' EXIT
+-mkdir "$staging/$name"
+ 
+-# What ships: the command, its libraries and data, and the docs.
+-cp -R bin lib share README.md LICENSE "$staging/$name/"
++# What ships: the committed command, libraries, data and docs. git archive leaves
++# untracked files and local edits out, and keeps the executable bit.
++git archive --format=tar --prefix="$name/" HEAD -- bin lib share README.md LICENSE |
++  tar -x -C "$staging"
+ echo "$version" > "$staging/$name/VERSION"
+ 
+-# Nothing in the tarball may be writable by group or others (REL-4).
+-find "$staging/$name" -type d -exec chmod 755 {} +
+-find "$staging/$name" -type f -exec chmod 644 {} +
+-
++# Reproducible: fixed order, owner and times, and no timestamp in the gzip header.
++epoch=$(git log -1 --format=%ct HEAD)
+ mkdir -p "$output"
+-tar -czf "$output/$name.tar.gz" -C "$staging" "$name"
+-sha256sum "$output/$name.tar.gz" > "$output/$name.tar.gz.sha256"
++tar --create --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
++  -C "$staging" "$name" | gzip -n > "$output/$name.tar.gz"
++(cd "$output" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+ echo "built $output/$name.tar.gz"

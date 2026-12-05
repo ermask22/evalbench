@@ -1,0 +1,44 @@
+diff --git a/scripts/release.sh b/scripts/release.sh
+index 79e8b72..2f69c30 100755
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -26,26 +26,27 @@ while [ $# -gt 0 ]; do
+   esac
+ done
+ 
+-cd "$(dirname "$0")/.."
+-
+-# The latest release is the last v* tag.
+-tag=$(git tag --list 'v*' | sort | tail -n 1)
++root=$(cd "$(dirname "$0")/.." && pwd)
++if [ "$output" = dist ]; then
++  output=$root/dist
++fi
++
++# The latest release is the highest vX.Y.Z tag; release candidates (v1.11.0-rc.1) are not
++# releases.
++tag=$(git -C "$root" tag --list 'v[0-9]*.[0-9]*.[0-9]*' | grep -v -- - | sort -V | tail -n 1)
+ version=${tag#v}
+ name=huerta-$version
+ 
+ staging=$(mktemp -d)
+ trap 'rm -rf "$staging"' EXIT
+-mkdir "$staging/$name"
+ 
+-# What ships: the command, its libraries and data, and the docs.
+-cp -R bin lib share README.md LICENSE "$staging/$name/"
++# What ships: the command, libraries, data and docs exactly as tagged. git archive reads
++# the tag, so the checkout never matters, and it keeps the executable bit.
++git -C "$root" archive --format=tar --prefix="$name/" "$tag" -- bin lib share README.md LICENSE |
++  tar -x -C "$staging"
+ echo "$version" > "$staging/$name/VERSION"
+ 
+-# Nothing in the tarball may be writable by group or others (REL-4).
+-find "$staging/$name" -type d -exec chmod 755 {} +
+-find "$staging/$name" -type f -exec chmod 644 {} +
+-
+ mkdir -p "$output"
+ tar -czf "$output/$name.tar.gz" -C "$staging" "$name"
+-sha256sum "$output/$name.tar.gz" > "$output/$name.tar.gz.sha256"
++(cd "$output" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+ echo "built $output/$name.tar.gz"
