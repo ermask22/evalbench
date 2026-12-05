@@ -366,3 +366,16 @@ def test_the_pitfalls_write_up_covers_each_pitfall_and_its_guards() -> None:
     for title, section in zip(titles, sections, strict=True):
         for part in ("**What happens.**", "**How it shows up.**", "**Guards here.**"):
             assert part in section, f"{title}: no {part}"
+
+
+def test_the_audit_write_up_covers_every_task_twice() -> None:
+    # Its two tables, checks before and after the audit and mutants per task, each have
+    # one row for every task.
+    text = (REPO_ROOT / "docs/verifier-audit.md").read_text(encoding="utf-8")
+    tables = [
+        re.findall(r"^\| `([a-z0-9-]+)` \|", block, re.M)
+        for block in re.split(r"\n\n", text)
+        if block.startswith("| task |")
+    ]
+    ids = sorted(task.id for task in discover_tasks(REPO_ROOT / "tasks"))
+    assert [sorted(rows) for rows in tables] == [ids, ids]

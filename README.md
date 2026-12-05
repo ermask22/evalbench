@@ -122,6 +122,9 @@ equivalent. Survivors are findings rather than errors, so `mutate` exits 0 when 
   verifier.
 - [docs/environment-pitfalls.md](docs/environment-pitfalls.md): environment failures
   that break code evaluations, and how this repository guards against each one.
+- [docs/verifier-audit.md](docs/verifier-audit.md): how the six verifiers were audited
+  for wrong fixes that pass and correct fixes that fail, what turned up, and what
+  mutation testing found after that.
 - [DEMO.md](DEMO.md): a 35-minute live walkthrough.
 - [DECISIONS.md](DECISIONS.md): the choices made while building it, and why.
 
