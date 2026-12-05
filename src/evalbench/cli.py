@@ -10,7 +10,7 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from evalbench import __version__
@@ -178,6 +178,21 @@ def cmd_doctor(args: argparse.Namespace, layout: Layout) -> int:
     return EXIT_OK if all_ok else EXIT_FAILED
 
 
+def _count(minimum: int) -> Callable[[str], int]:
+    """An argparse type for whole numbers of at least ``minimum``."""
+
+    def parse(text: str) -> int:
+        try:
+            value = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"not a whole number: {text!r}") from None
+        if value < minimum:
+            raise argparse.ArgumentTypeError(f"must be at least {minimum}, got {value}")
+        return value
+
+    return parse
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="evalbench",
@@ -196,7 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_validate = sub.add_parser("validate", help="prove tasks are well-formed")
     p_validate.add_argument("tasks", nargs="*", metavar="TASK", help="task ids (default: all)")
     p_validate.add_argument(
-        "--repeat", type=int, default=3, help="solution runs used to detect flakiness"
+        "--repeat", type=_count(1), default=3, help="solution runs used to detect flakiness"
     )
     p_validate.add_argument("--backend", choices=("local", "docker"), default="local")
     p_validate.add_argument("--keep", action="store_true", help="keep sandboxes for debugging")
@@ -211,7 +226,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.set_defaults(func=cmd_run)
 
     p_report = sub.add_parser("report", help="summarize recent runs as JSON and Markdown")
-    p_report.add_argument("--last", type=int, default=20, help="number of recent runs (0 = all)")
+    p_report.add_argument(
+        "--last", type=_count(0), default=20, help="number of recent runs (0 = all)"
+    )
     p_report.add_argument("--out", help="output directory (default: .evalbench/report)")
     p_report.set_defaults(func=cmd_report)
 

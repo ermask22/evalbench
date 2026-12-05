@@ -94,6 +94,23 @@ def test_usage_errors(bench: Layout, tmp_path: Path, capsys: pytest.CaptureFixtu
     assert "has no tasks/ directory" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["validate", "--repeat", "0"], "--repeat: must be at least 1, got 0"),
+        (["report", "--last", "-1"], "--last: must be at least 0, got -1"),
+        (["report", "--last", "many"], "--last: not a whole number: 'many'"),
+    ],
+)
+def test_bad_counts_are_usage_errors(
+    bench: Layout, args: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        cli(bench, *args)
+    assert exit_info.value.code == 2
+    assert message in capsys.readouterr().err
+
+
 def test_validate(bench: Layout, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli(bench, "validate", "--repeat", "1") == 0
     out = capsys.readouterr().out
