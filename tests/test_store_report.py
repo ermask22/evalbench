@@ -54,13 +54,25 @@ def test_records_round_trip_and_bad_files_are_reported(tmp_path: Path) -> None:
     original = record("20260102T030405Z-task-a-x", status="fail", failed=2)
     save_record(tmp_path, original)
     write(tmp_path / "broken" / "result.json", "{not json")
+    write(tmp_path / "list" / "result.json", "[]")
     write(
         tmp_path / "unknown" / "result.json",
         json.dumps({**original.to_json(), "run_id": "u", "status": "odd"}),
     )
+    write(
+        tmp_path / "wrong-checks" / "result.json",
+        json.dumps({**original.to_json(), "run_id": "w", "failed_checks": ["not a check"]}),
+    )
+    # A run that was interrupted has claimed its folder and never wrote a record.
+    (tmp_path / "interrupted").mkdir()
     records, unreadable = load_records(tmp_path)
     assert records == [original]
-    assert sorted(p.parent.name for p in unreadable) == ["broken", "unknown"]
+    assert sorted(p.parent.name for p in unreadable) == [
+        "broken",
+        "list",
+        "unknown",
+        "wrong-checks",
+    ]
 
 
 def test_report_uses_the_latest_runs() -> None:

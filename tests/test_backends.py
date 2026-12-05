@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from evalbench import backends
 from evalbench.backends import (
     CONTAINER_PATH,
     DockerBackend,
@@ -18,6 +19,7 @@ from evalbench.backends import (
     make_backend,
 )
 from evalbench.layout import Layout
+from evalbench.process import CommandResult
 from evalbench.sandbox import create_sandbox
 from evalbench.taskspec import Task
 
@@ -64,6 +66,27 @@ def test_docker_environment_uses_container_paths_only(
     assert env["TZ"] == "UTC"
     host_paths = [value for value in env.values() if str(tmp_path) in value]
     assert host_paths == []
+
+
+def test_docker_client_keeps_the_callers_settings_and_the_container_gets_none(
+    bench: Layout, task: Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_run_logged(argv: list[str], **kwargs: Any) -> CommandResult:
+        seen.update(kwargs, argv=argv)
+        return CommandResult(tuple(argv), 0, False, 0.0, kwargs["log_path"])
+
+    monkeypatch.setattr(backends, "run_logged", fake_run_logged)
+    monkeypatch.setenv("DOCKER_HOST", "unix:///run/user/1000/docker.sock")
+    sandbox = create_sandbox(task, parent=tmp_path)
+    DockerBackend(bench).run_script(task, sandbox, sandbox.verifier / "run.sh", tmp_path / "log")
+    # A rootless or remote daemon is reached through the caller's environment...
+    assert seen["env"]["DOCKER_HOST"] == "unix:///run/user/1000/docker.sock"
+    # ...which never becomes part of the verifier's environment.
+    inside = dict(item.split("=", 1) for item in options(seen["argv"], "--env"))
+    assert "DOCKER_HOST" not in inside
+    assert seen["timeout"] == task.timeout
 
 
 def test_docker_image_is_built_from_the_dockerfile_alone_once(

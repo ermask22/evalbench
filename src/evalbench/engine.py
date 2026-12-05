@@ -33,8 +33,17 @@ class NaiveResult:
 
 
 def _fresh_dir(path: Path) -> Path:
-    remove_tree(path)
-    path.mkdir(parents=True)
+    """Make ``path`` an empty directory.
+
+    An existing directory is emptied, never removed and created again: a run folder that
+    ``new_run_id`` claimed must stay claimed, or another run could take it in between.
+    """
+    path.mkdir(parents=True, exist_ok=True)
+    for child in path.iterdir():
+        if child.is_dir() and not child.is_symlink():
+            remove_tree(child)
+        else:
+            child.unlink()
     return path
 
 

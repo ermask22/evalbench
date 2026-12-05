@@ -69,13 +69,23 @@ def create_sandbox(task: Task, parent: Path | None = None) -> Sandbox:
     return sandbox
 
 
+def _unlock(directory: Path) -> None:
+    directory.chmod(directory.stat().st_mode | stat.S_IRWXU)
+
+
 def remove_tree(path: Path) -> None:
-    """Delete ``path`` even if tools left read-only directories behind."""
+    """Delete ``path`` even if tools left read-only or unreadable directories behind."""
     if not path.exists():
         return
-    for directory, _dirs, _files in os.walk(path):
-        mode = Path(directory).stat().st_mode
-        Path(directory).chmod(mode | stat.S_IRWXU)
+    _unlock(path)
+    for directory, subdirectories, _files in os.walk(path):
+        # Unlock each child before the walk descends into it: a directory without read
+        # permission cannot even be listed. Symlinks are left alone, because chmod would
+        # follow them out of the tree.
+        for name in subdirectories:
+            child = Path(directory, name)
+            if not child.is_symlink():
+                _unlock(child)
     shutil.rmtree(path)
 
 

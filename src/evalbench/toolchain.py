@@ -24,6 +24,11 @@ _PROBES: Mapping[str, tuple[str, ...]] = {
 }
 PYTHON_TOOLS = ("python", "pytest")
 KNOWN_TOOLS = tuple(sorted((*_PROBES, *PYTHON_TOOLS)))
+# A different implementation can answer to the same name with a version number that
+# satisfies the requirement by accident: BSD tar and BusyBox tar both print one for
+# ``tar --version`` and lack GNU options. These tools count only when their version
+# output contains the given text.
+_IDENTITIES: Mapping[str, str] = {"tar": "GNU tar"}
 
 _VERSION_RE = re.compile(r"(\d+(?:\.\d+)+)")
 _CLAUSE_RE = re.compile(r"^\s*(>=|<=|==|>|<)\s*(\d+(?:\.\d+)*)\s*$")
@@ -81,7 +86,11 @@ def probe_argv(tool: str, python: str) -> tuple[str, ...]:
 
 
 def detect_version(tool: str, env: Mapping[str, str], python: str) -> str | None:
-    """Return the dotted version of ``tool`` as seen with ``env``, or None if unavailable."""
+    """Return the dotted version of ``tool`` as seen with ``env``, or None if unavailable.
+
+    A tool that must be a particular implementation (see ``_IDENTITIES``) is unavailable
+    when another implementation answers to its name.
+    """
     try:
         completed = subprocess.run(
             probe_argv(tool, python),
@@ -96,6 +105,8 @@ def detect_version(tool: str, env: Mapping[str, str], python: str) -> str | None
     if completed.returncode != 0:
         return None
     output = completed.stdout + completed.stderr
+    if _IDENTITIES.get(tool, "") not in output:
+        return None
     match = _VERSION_RE.search(output)
     return match.group(1) if match else None
 
@@ -112,7 +123,8 @@ class ToolStatus:
 
     def describe(self) -> str:
         if self.found is None:
-            return f"{self.tool} not found (requires {self.spec})"
+            name = _IDENTITIES.get(self.tool, self.tool)
+            return f"{name} not found (requires {self.spec})"
         if not self.ok:
             return f"{self.tool} {self.found} does not satisfy {self.spec}"
         return f"{self.tool} {self.found}"

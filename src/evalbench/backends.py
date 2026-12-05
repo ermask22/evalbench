@@ -194,7 +194,10 @@ class DockerBackend(Backend):
         return run_logged(
             self.run_argv(task, sandbox, script, name),
             cwd=sandbox.work,
-            env={"PATH": self.host_path(), "HOME": str(Path.home())},
+            # The Docker client keeps the caller's environment, like the build and the
+            # version probe do, so DOCKER_HOST, DOCKER_CONTEXT or a rootless socket keep
+            # working. The verifier itself only ever sees the --env values.
+            env=dict(os.environ),
             timeout=task.timeout,
             log_path=log_path,
             on_timeout=remove_container,

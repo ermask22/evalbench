@@ -65,6 +65,20 @@ def test_prober_reads_versions_from_path(tmp_path: Path) -> None:
     assert {"bash", "git"} <= set(statuses), "bash and git are always required"
 
 
+@pytest.mark.parametrize(
+    ("banner", "version"),
+    [
+        ("tar (GNU tar) 1.35", "1.35"),
+        ("bsdtar 3.7.2 - libarchive 3.7.2 zlib/1.3.1", None),
+        ("tar (busybox) 1.36.1", None),
+    ],
+)
+def test_only_gnu_tar_counts_as_tar(tmp_path: Path, banner: str, version: str | None) -> None:
+    write(tmp_path / "tar", f"#!/bin/sh\necho '{banner}'\n", executable=True)
+    prober = ToolProber({"PATH": f"{tmp_path}:/usr/bin:/bin"}, sys.executable)
+    assert prober.version("tar") == version
+
+
 def test_python_and_pytest_use_the_given_interpreter() -> None:
     prober = ToolProber({"PATH": "/usr/bin:/bin"}, sys.executable)
     assert prober.version("python") == ".".join(map(str, sys.version_info[:3]))
@@ -75,3 +89,6 @@ def test_tool_status_descriptions() -> None:
     assert ToolStatus("node", ">=22", None).describe() == "node not found (requires >=22)"
     assert ToolStatus("node", ">=22", "20.1.0").describe() == "node 20.1.0 does not satisfy >=22"
     assert ToolStatus("node", ">=22", "22.1.0").describe() == "node 22.1.0"
+    # Another tar may well be installed; what is missing is the GNU one.
+    assert ToolStatus("tar", ">=1.28", None).describe() == "GNU tar not found (requires >=1.28)"
+    assert ToolStatus("tar", ">=1.28", "1.35").describe() == "tar 1.35"

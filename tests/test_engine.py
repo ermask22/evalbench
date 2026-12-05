@@ -71,10 +71,29 @@ def test_every_attempt_starts_from_a_clean_log_directory(
     bench: Layout, task: Task, tmp_path: Path
 ) -> None:
     log_dir = tmp_path / "log"
-    log_dir.mkdir()
+    (log_dir / "results").mkdir(parents=True)
     (log_dir / "stale.txt").write_text("from an earlier run\n", encoding="utf-8")
+    (log_dir / "results" / "old.tap").write_text("1..0\n", encoding="utf-8")
     run_verifier(task, LocalBackend(bench), None, log_dir)
-    assert not (log_dir / "stale.txt").exists()
+    assert sorted(path.name for path in log_dir.iterdir()) == ["results", "verifier.log"]
+    assert [path.name for path in (log_dir / "results").iterdir()] == ["results.tap"]
+
+
+def test_a_claimed_run_folder_is_emptied_in_place(
+    bench: Layout, task: Task, tmp_path: Path
+) -> None:
+    runs = tmp_path / "runs"
+    claimed = runs / "claimed"
+    claimed.mkdir(parents=True)
+    (claimed / "stale.txt").write_text("from an earlier run\n", encoding="utf-8")
+    # With the parent read-only the folder can be emptied, but not removed and created
+    # again, which would leave a moment when another run could claim the same id.
+    runs.chmod(0o555)
+    try:
+        run_verifier(task, LocalBackend(bench), None, claimed)
+    finally:
+        runs.chmod(0o755)
+    assert sorted(path.name for path in claimed.iterdir()) == ["results", "verifier.log"]
 
 
 def test_naive_check_reports_its_exit(bench: Layout, task: Task, tmp_path: Path) -> None:

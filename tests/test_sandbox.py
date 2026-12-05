@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import stat
 import subprocess
 from pathlib import Path
 
@@ -110,3 +111,28 @@ def test_remove_tree_handles_read_only_directories(tmp_path: Path) -> None:
     remove_tree(tmp_path / "cache")
     assert not (tmp_path / "cache").exists()
     remove_tree(tmp_path / "never-existed")
+
+
+def test_remove_tree_handles_directories_without_any_permission(tmp_path: Path) -> None:
+    sealed = tmp_path / "cache" / "sealed"
+    write(sealed / "inner" / "file.txt", "data")
+    (sealed / "inner").chmod(0)
+    sealed.chmod(0)
+    remove_tree(tmp_path / "cache")
+    assert not (tmp_path / "cache").exists()
+
+
+def test_remove_tree_never_touches_what_a_symlink_points_to(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    write(outside / "keep.txt", "not part of the tree")
+    outside.chmod(0o500)
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    (tree / "link").symlink_to(outside, target_is_directory=True)
+    try:
+        remove_tree(tree)
+        assert not tree.exists()
+        assert (outside / "keep.txt").is_file()
+        assert stat.S_IMODE(outside.stat().st_mode) == 0o500
+    finally:
+        outside.chmod(0o700)

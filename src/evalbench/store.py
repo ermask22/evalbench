@@ -114,6 +114,15 @@ def save_record(runs_dir: Path, record: RunRecord) -> Path:
     return path
 
 
+def _read_record(path: Path) -> RunRecord | None:
+    """The record stored in ``path``, or None when the file does not hold one."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return RunRecord.from_json(data) if isinstance(data, dict) else None
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
 def load_records(runs_dir: Path) -> tuple[list[RunRecord], list[Path]]:
     """Readable run records (oldest first) and the paths of records that could not be read."""
     records: list[RunRecord] = []
@@ -121,8 +130,9 @@ def load_records(runs_dir: Path) -> tuple[list[RunRecord], list[Path]]:
     if not runs_dir.is_dir():
         return records, unreadable
     for path in sorted(runs_dir.glob("*/result.json")):
-        try:
-            records.append(RunRecord.from_json(json.loads(path.read_text(encoding="utf-8"))))
-        except (ValueError, TypeError, KeyError):
+        record = _read_record(path)
+        if record is None:
             unreadable.append(path)
+        else:
+            records.append(record)
     return sorted(records, key=lambda record: record.run_id), unreadable
