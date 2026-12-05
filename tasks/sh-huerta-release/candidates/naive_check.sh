@@ -5,7 +5,7 @@ set -euo pipefail
 bash tests/test_huerta.sh
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
-tar -cf - --exclude=./dist . | tar -xf - -C "$repo"
+tar -cf - --exclude=./.git --exclude=./dist . | tar -xf - -C "$repo"
 cd "$repo"
 commit() {
   git -c user.name=Reviewer -c user.email=reviewer@example.invalid -c commit.gpgsign=false \

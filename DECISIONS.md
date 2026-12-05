@@ -146,3 +146,10 @@ Choices made while building evalbench, with the reason for each. Newest last.
     read. Cheap guards are in place: Python verifiers start with `python -P`, so no file
     in the project folder can stand in for pytest, and hidden files are copied in only
     after a project's own build has run.
+
+30. **The release checks never run as root.** Root owns every file it creates as uid 0
+    and ignores the umask when it unpacks, so a release script that never sets owners
+    or modes would pass as root and fail for everyone else. Started as root,
+    `check_release.py` copies the project into a folder under `/tmp` that it hands to
+    uid 65534, gives up root and runs every scenario as that user, so the verdict is the
+    same whoever starts the run.

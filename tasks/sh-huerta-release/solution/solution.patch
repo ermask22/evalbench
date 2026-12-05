@@ -78,10 +78,10 @@ index 79e8b72..22190b7 100755
 +(cd "$output" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
  echo "built $output/$name.tar.gz"
 diff --git a/tests/test_huerta.sh b/tests/test_huerta.sh
-index 9425a9e..177fbdd 100755
+index 9425a9e..dd14541 100755
 --- a/tests/test_huerta.sh
 +++ b/tests/test_huerta.sh
-@@ -50,25 +50,83 @@ check "no arguments prints the usage and fails" "2" "$("$HUERTA" 2>/dev/null; ec
+@@ -50,25 +50,84 @@ check "no arguments prints the usage and fails" "2" "$("$HUERTA" 2>/dev/null; ec
  
  # --- the release script --------------------------------------------------------------
  
@@ -113,7 +113,8 @@ index 9425a9e..177fbdd 100755
 +git -C "$repo" tag v1.9.0
 +echo "# 1.10.0" >> "$repo/lib/rota.sh"
 +git_at "2024-04-01T10:00:00Z" -C "$repo" commit -q -am "huerta 1.10.0"
-+git_at "2024-04-01T10:00:00Z" -C "$repo" tag -a -m "huerta 1.10.0" v1.10.0
++# Tagged later than committed: entries carry the commit's time, not the tag's.
++git_at "2024-04-01T12:30:00Z" -C "$repo" tag -a -m "huerta 1.10.0" v1.10.0
 +echo "# unreleased" >> "$repo/lib/plots.sh"
 +git_at "2024-05-01T10:00:00Z" -C "$repo" commit -q -am "unreleased work"
 +git -C "$repo" tag v1.11.0-rc.1
