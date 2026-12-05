@@ -47,6 +47,32 @@ def test_fixture_task_is_valid(bench: Layout, task: Task) -> None:
     assert (bench.validate_dir / "tiny-sum" / "solution-1" / "verifier.log").is_file()
 
 
+def test_each_slow_step_is_announced_before_it_runs(bench: Layout, task: Task) -> None:
+    events: list[str] = []
+    validator = Validator(
+        bench,
+        LocalBackend(bench),
+        repeat=2,
+        on_step=lambda step: events.append(f"done   {step.name}"),
+        on_start=lambda name, what: events.append(f"start  {name}: {what}"),
+    )
+    assert validator.validate(task).ok
+    assert events == [
+        "done   structure",
+        "done   integrity",
+        "done   toolchain",
+        "done   leak-scan",
+        "start  starter-fails: running the verifier on the starter",
+        "done   starter-fails",
+        "start  solution-passes: running the verifier on the solution 2 times",
+        "done   solution-passes",
+        "start  naive-check: running it on the starter and the solution",
+        "done   naive-check",
+        "start  candidate: first-arg-only.patch: running",
+        "done   candidate",
+    ]
+
+
 def test_starter_that_already_passes_is_invalid(bench: Layout, task: Task) -> None:
     script = task.starter_dir / "sum.sh"
     script.write_text(script.read_text().replace("shift\n", ""))

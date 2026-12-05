@@ -11,8 +11,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 
 from evalbench import __version__
@@ -80,8 +82,22 @@ def cmd_list(args: argparse.Namespace, layout: Layout) -> int:
     return EXIT_OK
 
 
-def _print_step(step: Step) -> None:
-    print(f"  {'ok' if step.ok else 'FAIL':<5} {step.name:<16} {step.detail}", flush=True)
+# Erases the rest of a terminal line, what is left of the "running" line it replaces.
+ERASE_LINE = "\x1b[K"
+
+
+def _print_running(name: str, what: str) -> None:
+    """In a terminal, what a slow step is doing, until its result replaces the line.
+
+    The line is cut to the terminal's width: once wrapped, it could not be replaced.
+    """
+    line = f"  {'..':<5} {name:<16} {what}"
+    print(line[: shutil.get_terminal_size().columns - 1], end="\r", flush=True)
+
+
+def _print_step(step: Step, *, live: bool = False) -> None:
+    erase = ERASE_LINE if live else ""
+    print(f"{erase}  {'ok' if step.ok else 'FAIL':<5} {step.name:<16} {step.detail}", flush=True)
 
 
 def _selected_tasks(layout: Layout, ids: Sequence[str]) -> list[Task]:
@@ -93,7 +109,17 @@ def _selected_tasks(layout: Layout, ids: Sequence[str]) -> list[Task]:
 def cmd_validate(args: argparse.Namespace, layout: Layout) -> int:
     tasks = _selected_tasks(layout, args.tasks)
     backend = make_backend(args.backend, layout)
-    validator = Validator(layout, backend, repeat=args.repeat, keep=args.keep, on_step=_print_step)
+    # A terminal also sees which slow step is running; a pipe or a log gets the results
+    # alone, one line per step, so captures stay the same.
+    live = sys.stdout.isatty()
+    validator = Validator(
+        layout,
+        backend,
+        repeat=args.repeat,
+        keep=args.keep,
+        on_step=partial(_print_step, live=live),
+        on_start=_print_running if live else None,
+    )
     valid = 0
     for task in tasks:
         print(f"{task.id}  [{backend.name}]", flush=True)

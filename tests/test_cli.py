@@ -159,6 +159,29 @@ def test_validate(bench: Layout, capsys: pytest.CaptureFixture[str]) -> None:
     assert "  ok    solution-passes  1/1 runs passed with identical outcomes (4 checks)" in out
     assert "VALID tiny-sum" in out
     assert out.rstrip().endswith("1 of 1 tasks valid")
+    # Not a terminal: one line per step and nothing that only a terminal would undo.
+    assert "\r" not in out
+    assert "\x1b" not in out
+
+
+def test_validate_shows_the_running_step_in_a_terminal(
+    bench: Layout, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    monkeypatch.setenv("COLUMNS", "40")
+    assert cli(bench, "validate", "--repeat", "1") == 0
+    out = capsys.readouterr().out
+    # A slow step first says what it runs, cut to the terminal's 40 columns so that it
+    # never wraps, and its result then replaces that line.
+    assert "  ..    starter-fails    running the ve\r\x1b[K  ok    starter-fails    fail: " in out
+    assert (
+        "  ..    candidate        first-arg-only\r"
+        "\x1b[K  ok    candidate        first-arg-only.patch: passes the naive check"
+    ) in out
+    running = re.findall(r"  \.\.    [^\r]*\r", out)
+    assert len(running) == 4
+    assert all(len(line) == 40 for line in running)
+    assert out.rstrip().endswith("1 of 1 tasks valid")
 
 
 def test_validate_reports_invalid_tasks(
