@@ -1,4 +1,4 @@
-id = "go-mareas-deadlock"
+id = "go-tides-deadlock"
 title = "Nightly tide summary hangs since the northern gauges were added"
 language = "go"
 category = "concurrency"

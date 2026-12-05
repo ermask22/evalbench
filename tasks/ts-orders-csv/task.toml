@@ -1,4 +1,4 @@
-id = "ts-pedidos-csv"
+id = "ts-orders-csv"
 title = "May orders import fails, and amounts and customers are wrong"
 language = "typescript"
 category = "debugging"

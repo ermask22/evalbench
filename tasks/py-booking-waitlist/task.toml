@@ -1,4 +1,4 @@
-id = "py-reservas-waitlist"
+id = "py-booking-waitlist"
 title = "Waitlist that fills freed courts automatically"
 language = "python"
 category = "feature"

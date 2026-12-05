@@ -1,4 +1,4 @@
-id = "py-facturas-iva"
+id = "py-invoice-vat"
 title = "VAT breakdown on invoices is off by a few cents"
 language = "python"
 category = "debugging"
